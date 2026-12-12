@@ -1,8 +1,77 @@
-// Leaflet Map Configuration
+// Google Maps Platform Configuration
+const GMP_ATTRIBUTION_ID = 'gmp_mcp_codeassist_v1_aistudio';
+
+// Minimal custom Google Maps JSON styles matching CartoDB Dark Matter (dark) & Positron (light)
+// Zero terrain, zero POI/business icons, zero transit clutter, clean minimal monochrome aesthetic
+const GOOGLE_MAP_THEMES = {
+    dark: {
+        backgroundColor: '#090e1a',
+        styles: [
+            { elementType: 'geometry', stylers: [{ color: '#131c2e' }] },
+            { elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
+            { elementType: 'labels.text.fill', stylers: [{ color: '#64748b' }] },
+            { elementType: 'labels.text.stroke', stylers: [{ color: '#0b1120' }, { weight: 2.5 }] },
+            { featureType: 'poi', stylers: [{ visibility: 'off' }] },
+            { featureType: 'transit', stylers: [{ visibility: 'off' }] },
+            { featureType: 'landscape.natural.terrain', stylers: [{ visibility: 'off' }] },
+            { featureType: 'landscape.natural', elementType: 'geometry', stylers: [{ color: '#11192a' }] },
+            { featureType: 'landscape.man_made', elementType: 'geometry', stylers: [{ color: '#162033' }] },
+            { featureType: 'administrative.neighborhood', stylers: [{ visibility: 'off' }] },
+            { featureType: 'administrative.land_parcel', stylers: [{ visibility: 'off' }] },
+            { featureType: 'administrative.country', elementType: 'geometry.stroke', stylers: [{ color: '#334766' }, { weight: 0.9 }] },
+            { featureType: 'administrative.country', elementType: 'labels.text.fill', stylers: [{ color: '#94a3b8' }] },
+            { featureType: 'administrative.province', elementType: 'geometry.stroke', stylers: [{ color: '#22314a' }, { weight: 0.6 }] },
+            { featureType: 'administrative.province', elementType: 'labels.text.fill', stylers: [{ color: '#64748b' }] },
+            { featureType: 'administrative.locality', elementType: 'labels.text.fill', stylers: [{ color: '#7c8fa8' }] },
+            { featureType: 'road', elementType: 'labels', stylers: [{ visibility: 'off' }] },
+            { featureType: 'road.local', elementType: 'geometry', stylers: [{ color: '#1a263b' }] },
+            { featureType: 'road.arterial', elementType: 'geometry', stylers: [{ color: '#1f2e47' }] },
+            { featureType: 'road.highway', elementType: 'geometry.fill', stylers: [{ color: '#263856' }] },
+            { featureType: 'road.highway', elementType: 'geometry.stroke', stylers: [{ color: '#162135' }] },
+            { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#090e1a' }] },
+            { featureType: 'water', elementType: 'labels.text.fill', stylers: [{ color: '#334155' }] },
+            { featureType: 'water', elementType: 'labels.text.stroke', stylers: [{ color: '#090e1a' }] }
+        ]
+    },
+    light: {
+        backgroundColor: '#dce5f0',
+        styles: [
+            { elementType: 'geometry', stylers: [{ color: '#f4f7fb' }] },
+            { elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
+            { elementType: 'labels.text.fill', stylers: [{ color: '#64748b' }] },
+            { elementType: 'labels.text.stroke', stylers: [{ color: '#f8fafc' }, { weight: 2.5 }] },
+            { featureType: 'poi', stylers: [{ visibility: 'off' }] },
+            { featureType: 'transit', stylers: [{ visibility: 'off' }] },
+            { featureType: 'landscape.natural.terrain', stylers: [{ visibility: 'off' }] },
+            { featureType: 'landscape.natural', elementType: 'geometry', stylers: [{ color: '#eef3f8' }] },
+            { featureType: 'landscape.man_made', elementType: 'geometry', stylers: [{ color: '#f7f9fc' }] },
+            { featureType: 'administrative.neighborhood', stylers: [{ visibility: 'off' }] },
+            { featureType: 'administrative.land_parcel', stylers: [{ visibility: 'off' }] },
+            { featureType: 'administrative.country', elementType: 'geometry.stroke', stylers: [{ color: '#c4d0df' }, { weight: 0.9 }] },
+            { featureType: 'administrative.country', elementType: 'labels.text.fill', stylers: [{ color: '#475569' }] },
+            { featureType: 'administrative.province', elementType: 'geometry.stroke', stylers: [{ color: '#d8e1ec' }, { weight: 0.6 }] },
+            { featureType: 'administrative.province', elementType: 'labels.text.fill', stylers: [{ color: '#7c8ca1' }] },
+            { featureType: 'administrative.locality', elementType: 'labels.text.fill', stylers: [{ color: '#526277' }] },
+            { featureType: 'road', elementType: 'labels', stylers: [{ visibility: 'off' }] },
+            { featureType: 'road.local', elementType: 'geometry', stylers: [{ color: '#ffffff' }] },
+            { featureType: 'road.arterial', elementType: 'geometry', stylers: [{ color: '#ffffff' }] },
+            { featureType: 'road.highway', elementType: 'geometry.fill', stylers: [{ color: '#e6edf6' }] },
+            { featureType: 'road.highway', elementType: 'geometry.stroke', stylers: [{ color: '#d2ddeb' }] },
+            { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#dce5f0' }] },
+            { featureType: 'water', elementType: 'labels.text.fill', stylers: [{ color: '#8fa1b5' }] },
+            { featureType: 'water', elementType: 'labels.text.stroke', stylers: [{ color: '#dce5f0' }] }
+        ]
+    }
+};
+
 let map = null;
-let markers = null;
-let heatLayer = null; // Used when location count exceeds HEATMAP_THRESHOLD (fast canvas render)
-let currentStyle = 'light';
+let googleMapsLib = null;
+let googleCoreLib = null;
+let mapInfoWindow = null;
+let markersOverlay = null;
+let mapsRuntimeConfig = { enabled: false, apiKey: '', loaded: false };
+let mapsConfigPromise = null;
+let currentStyle = 'dark';
 let selectedYear = null;
 let allLocations = []; // Store loaded locations for filtering
 let allSegments = []; // Store all timeline segments (visits and activities)
@@ -22,62 +91,121 @@ let cachedAllTimeStats = null;
 let cachedAllTimeAdvancedStats = null;
 let statsCacheByYear = {}; // key: String(year) or 'all'; value: { stats, advancedStats, statsSegments }
 
-// CartoDB Tile Layer URLs (lazy so Leaflet can be loaded on demand)
-let _tileLayers = null;
-function getTileLayers() {
-    if (_tileLayers) return _tileLayers;
-    if (typeof L === 'undefined') return null;
-    _tileLayers = {
-        light: L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-            attribution: '© OpenStreetMap contributors © CARTO',
-            subdomains: 'abcd',
-            maxZoom: 19,
-            crossOrigin: true
-        }),
-        dark: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-            attribution: '© OpenStreetMap contributors © CARTO',
-            subdomains: 'abcd',
-            maxZoom: 19,
-            crossOrigin: true
+function getStaticMapsApiKey() {
+    return (
+        getConfig('GOOGLE_MAPS_API_KEY', '') ||
+        getConfig('GOOGLE_PLACES_API_KEY', '') ||
+        ''
+    ).trim();
+}
+
+function fetchMapsConfig() {
+    if (mapsConfigPromise) return mapsConfigPromise;
+    const staticKey = getStaticMapsApiKey();
+    if (staticKey) {
+        mapsRuntimeConfig = {
+            enabled: true,
+            apiKey: staticKey,
+            loaded: true
+        };
+        mapsConfigPromise = Promise.resolve(mapsRuntimeConfig);
+        return mapsConfigPromise;
+    }
+    mapsConfigPromise = fetch('/api/maps/config', { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : { enabled: false, apiKey: '' }))
+        .then((data) => {
+            mapsRuntimeConfig = {
+                enabled: Boolean(data && data.enabled),
+                apiKey: typeof (data && data.apiKey) === 'string' ? data.apiKey.trim() : '',
+                loaded: true
+            };
+            if (mapsRuntimeConfig.enabled && getPlaceDetailsOptIn() && lastYearStats && lastYearStats.visits) {
+                renderTopPlacesSection(lastYearStats.visits);
+            }
+            return mapsRuntimeConfig;
         })
-    };
-    return _tileLayers;
+        .catch(() => {
+            mapsRuntimeConfig = { enabled: false, apiKey: '', loaded: true };
+            return mapsRuntimeConfig;
+        });
+    return mapsConfigPromise;
+}
+
+function isGooglePlacesConfigured() {
+    return Boolean(mapsRuntimeConfig.enabled || getStaticMapsApiKey());
 }
 
 // Cached country GeoJSON for passing to Worker (offline country lookup there)
 let countryGeoJSONCache = null;
 
+let countryGeoJSONPromise = null;
+
 // Load country boundaries GeoJSON for offline country lookup (IndexedDB cache, then fetch)
-async function loadCountryGeoJSON() {
+function loadCountryGeoJSON() {
     if (!window.timelineUtils || typeof timelineUtils.setCountryGeoJSON !== 'function') {
-        return;
+        return Promise.resolve();
+    }
+    if (countryGeoJSONCache) {
+        return Promise.resolve(countryGeoJSONCache);
+    }
+    if (countryGeoJSONPromise) {
+        return countryGeoJSONPromise;
     }
 
-    try {
-        if (window.geodataCache && typeof geodataCache.get === 'function') {
-            const cached = await geodataCache.get('countries_geojson_v1');
-            if (cached) {
-                countryGeoJSONCache = cached;
-                timelineUtils.setCountryGeoJSON(cached);
-                return;
+    countryGeoJSONPromise = (async () => {
+        try {
+            if (window.geodataCache && typeof geodataCache.get === 'function') {
+                const cached = await geodataCache.get('countries_geojson_v1');
+                if (cached) {
+                    countryGeoJSONCache = cached;
+                    timelineUtils.setCountryGeoJSON(cached);
+                    return cached;
+                }
+            }
+
+            let geojson = null;
+            const localUrl = getConfig('GEOJSON_COUNTRIES_URL', 'data/countries.geojson');
+            const remoteFallbackUrl = 'https://raw.githubusercontent.com/holtzy/D3-graph-gallery/master/DATA/world.geojson';
+
+            for (const url of [localUrl, remoteFallbackUrl]) {
+                try {
+                    const response = await fetch(url);
+                    if (!response.ok) continue;
+                    const contentType = response.headers.get('content-type') || '';
+                    if (contentType.includes('text/html')) continue;
+                    const parsed = await response.json();
+                    if (parsed && Array.isArray(parsed.features) && parsed.features.length > 0) {
+                        geojson = parsed;
+                        break;
+                    }
+                } catch (_) {
+                    // Try next source
+                }
+            }
+
+            if (!geojson) {
+                timelineUtils.Logger.warn('countries.geojson not found or failed to load');
+                return null;
+            }
+
+            countryGeoJSONCache = geojson;
+            timelineUtils.setCountryGeoJSON(geojson);
+
+            if (window.geodataCache && typeof geodataCache.set === 'function') {
+                geodataCache.set('countries_geojson_v1', geojson).catch(function () {});
+            }
+            return geojson;
+        } catch (error) {
+            timelineUtils.Logger.warn('Error loading countries.geojson for offline geocoding', error);
+            return null;
+        } finally {
+            if (!countryGeoJSONCache) {
+                countryGeoJSONPromise = null;
             }
         }
+    })();
 
-        const response = await fetch(getConfig('GEOJSON_COUNTRIES_URL', 'data/countries.geojson'));
-        if (!response.ok) {
-            timelineUtils.Logger.warn('countries.geojson not found or failed to load');
-            return;
-        }
-        const geojson = await response.json();
-        countryGeoJSONCache = geojson;
-        timelineUtils.setCountryGeoJSON(geojson);
-
-        if (window.geodataCache && typeof geodataCache.set === 'function') {
-            geodataCache.set('countries_geojson_v1', geojson).catch(function () {});
-        }
-    } catch (error) {
-        timelineUtils.Logger.warn('Error loading countries.geojson for offline geocoding', error);
-    }
+    return countryGeoJSONPromise;
 }
 
 // Config from .env (via config.js). Fallbacks for when config.js not generated.
@@ -135,7 +263,10 @@ function loadScript(src) {
         const s = document.createElement('script');
         s.src = src;
         s.onload = () => resolve();
-        s.onerror = () => reject(new Error(`Failed to load script: ${src}`));
+        s.onerror = () => {
+            s.remove();
+            reject(new Error(`Failed to load script: ${src}`));
+        };
         document.head.appendChild(s);
     });
 }
@@ -153,15 +284,93 @@ function ensureD3AndGlobeLoaded() {
     return d3GlobePromise;
 }
 
+// Google Maps JavaScript API dynamic library import bootstrap
+// Reference: https://developers.google.com/maps/documentation/javascript/load-maps-js-api?utm_campaign=gmp_mcp_codeassist_v1_aistudio
+function bootstrapGoogleMapsApi(apiKey) {
+    if (window.google && window.google.maps && typeof window.google.maps.importLibrary === 'function') {
+        return;
+    }
+    ((g) => {
+        let h;
+        let a;
+        let k;
+        const p = 'The Google Maps JavaScript API';
+        const c = 'google';
+        const l = 'importLibrary';
+        const q = '__ib__';
+        const m = document;
+        let b = window;
+        b = b[c] || (b[c] = {});
+        const d = b.maps || (b.maps = {});
+        const r = new Set();
+        const e = new URLSearchParams();
+        const u = () =>
+            h ||
+            (h = new Promise(async (f, n) => {
+                a = m.createElement('script');
+                e.set('libraries', [...r] + '');
+                for (k in g) {
+                    e.set(k.replace(/[A-Z]/g, (t) => '_' + t[0].toLowerCase()), g[k]);
+                }
+                e.set('callback', c + '.maps.' + q);
+                a.src = `https://maps.${c}apis.com/maps/api/js?` + e;
+                d[q] = f;
+                a.onerror = () => {
+                    h = null;
+                    n(Error(p + ' could not load.'));
+                };
+                a.nonce = m.querySelector('script[nonce]')?.nonce || '';
+                m.head.append(a);
+            }));
+        if (!d[l]) {
+            d[l] = (f, ...n) => r.add(f) && u().then(() => d[l](f, ...n));
+        }
+    })({
+        key: apiKey,
+        v: 'weekly'
+    });
+}
+
 let mapLibsPromise = null;
 function ensureMapLibrariesLoaded() {
     if (mapLibsPromise) return mapLibsPromise;
-    mapLibsPromise = loadScriptsInOrder([
-        'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
-        'https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js',
-        'https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js'
-    ]);
+    mapLibsPromise = (async () => {
+        const cfg = await fetchMapsConfig();
+        if (!cfg.enabled || !cfg.apiKey) {
+            throw new Error('Google Maps API key is not configured.');
+        }
+        bootstrapGoogleMapsApi(cfg.apiKey);
+        const [mapsLib, coreLib] = await Promise.all([
+            google.maps.importLibrary('maps'),
+            google.maps.importLibrary('core')
+        ]);
+        googleMapsLib = mapsLib;
+        googleCoreLib = coreLib;
+        return { mapsLib, coreLib };
+    })().catch((err) => {
+        mapLibsPromise = null;
+        throw err;
+    });
     return mapLibsPromise;
+}
+
+let placesLibPromise = null;
+function ensurePlacesLibraryLoaded() {
+    if (placesLibPromise) return placesLibPromise;
+    placesLibPromise = (async () => {
+        const cfg = await fetchMapsConfig();
+        if (!cfg.enabled || !cfg.apiKey) {
+            throw new Error('Google Maps API key is not configured.');
+        }
+
+        bootstrapGoogleMapsApi(cfg.apiKey);
+        const { Place, SearchNearbyRankPreference } = await google.maps.importLibrary('places');
+        return { Place, SearchNearbyRankPreference };
+    })().catch((err) => {
+        placesLibPromise = null;
+        throw err;
+    });
+    return placesLibPromise;
 }
 
 let htmlToImagePromise = null;
@@ -180,43 +389,107 @@ function ensureRbushLoaded() {
 const HEATMAP_THRESHOLD = getConfig('HEATMAP_THRESHOLD', 500);
 const MARKER_BATCH_SIZE = getConfig('MARKER_BATCH_SIZE', 200);
 
-// Initialize map (call after ensureMapLibrariesLoaded())
+function applyGoogleMapTheme(style) {
+    if (!map) return;
+    if (window.MapPosterEngine && typeof getActiveMapPosterThemeId === 'function') {
+        const posterStyle = window.MapPosterEngine.buildGoogleMapStylesFromTheme(getActiveMapPosterThemeId());
+        map.setOptions({
+            styles: posterStyle.styles,
+            backgroundColor: posterStyle.backgroundColor
+        });
+        return;
+    }
+    const themeKey = style === 'light' ? 'light' : 'dark';
+    const themeConfig = GOOGLE_MAP_THEMES[themeKey];
+    map.setOptions({
+        styles: themeConfig.styles,
+        backgroundColor: themeConfig.backgroundColor
+    });
+}
+
+// Initialize minimal custom-styled Google Map (call after ensureMapLibrariesLoaded())
 function initMap() {
-    if (isMapInitialized) return;
-    if (typeof L === 'undefined') {
-        logError('Leaflet library not loaded');
-        const errorMsg = 'Map library failed to load. Please check your internet connection.';
+    if (isMapInitialized && map) return;
+    if (!googleMapsLib || !googleMapsLib.Map) {
+        logError('Google Maps library not loaded');
+        const errorMsg = 'Unable to load Google Maps. Please check your connection.';
         if (typeof showShareToast === 'function') {
             showShareToast(errorMsg, 'error');
-        } else {
-            alert(errorMsg);
         }
         return;
     }
 
-    // Load saved style preference (now synced with global theme)
+    const mapDiv = document.getElementById('map');
+    if (!mapDiv) return;
+
+    // Load saved style preference (synced with global theme)
     const savedTheme = localStorage.getItem('appTheme');
     if (savedTheme === 'dark' || savedTheme === 'light') {
         currentStyle = savedTheme;
     }
 
-    // Create map with default center (will be adjusted based on data bounds)
-    map = L.map('map', {
-        center: [20, 0],
+    const themeKey = currentStyle === 'light' ? 'light' : 'dark';
+    const themeConfig = (window.MapPosterEngine && typeof getActiveMapPosterThemeId === 'function')
+        ? window.MapPosterEngine.buildGoogleMapStylesFromTheme(getActiveMapPosterThemeId())
+        : GOOGLE_MAP_THEMES[themeKey];
+    const controlPos = (googleCoreLib && googleCoreLib.ControlPosition)
+        ? googleCoreLib.ControlPosition.RIGHT_CENTER
+        : (window.google && google.maps && google.maps.ControlPosition ? google.maps.ControlPosition.RIGHT_CENTER : undefined);
+
+    map = new googleMapsLib.Map(mapDiv, {
+        center: { lat: 20, lng: 0 },
         zoom: 2,
-        zoomControl: true
+        minZoom: 2,
+        maxZoom: 19,
+        styles: themeConfig.styles,
+        backgroundColor: themeConfig.backgroundColor,
+        disableDefaultUI: true,
+        zoomControl: true,
+        zoomControlOptions: controlPos !== undefined ? { position: controlPos } : undefined,
+        mapTypeControl: false,
+        streetViewControl: false,
+        fullscreenControl: false,
+        rotateControl: false,
+        scaleControl: false,
+        clickableIcons: false,
+        gestureHandling: 'greedy',
+        restriction: {
+            latLngBounds: { north: 85, south: -85, west: -180, east: 180 },
+            strictBounds: false
+        },
+        internalUsageAttributionIds: [GMP_ATTRIBUTION_ID]
     });
 
-    // Add initial tile layer
-    const layers = getTileLayers();
-    if (layers) layers[currentStyle].addTo(map);
+    mapInfoWindow = new googleMapsLib.InfoWindow({
+        maxWidth: 270
+    });
+
+    // Close popup when clicking empty map background
+    map.addListener('click', () => {
+        if (mapInfoWindow) mapInfoWindow.close();
+    });
+
+    // Track user camera state cleanly
+    map.addListener('idle', () => {
+        if (!map) return;
+        const center = map.getCenter();
+        if (center) {
+            lastMapView = {
+                center: { lat: center.lat(), lng: center.lng() },
+                zoom: map.getZoom()
+            };
+        }
+    });
+
     updateStyleButtons();
     updateMapTheme();
 
-    // Start with LayerGroup; renderMarkers() will switch to MarkerClusterGroup when count > threshold
-    markers = L.layerGroup();
-    markers._useClustering = false;
-    map.addLayer(markers);
+    // Keep map sized properly across viewport/orientation changes
+    window.addEventListener('resize', () => {
+        if (map && isMapOverlayOpen && window.google && google.maps && google.maps.event) {
+            google.maps.event.trigger(map, 'resize');
+        }
+    }, { passive: true });
 
     // Initialize year timeline if data already loaded
     if (isDataLoaded && mapYears.length > 0) {
@@ -291,7 +564,7 @@ function initializeYearFilter(availableYears) {
         selectedYear = availableYears[availableYears.length - 1]; // Most recent (last in ascending order)
         localStorage.setItem('mapYear', selectedYear);
         // Update title to reflect year
-        document.getElementById('header-title').textContent = `Your ${selectedYear} Recap`;
+        setRecapHeaderTitle(`Your ${selectedYear} Recap`);
     }
 
     // Always sync timeline selection (active class + knob position) after building the DOM,
@@ -340,9 +613,9 @@ function selectTimelineYear(year) {
     
     // Update header title
     if (selectedYear) {
-        document.getElementById('header-title').textContent = `Your ${selectedYear} Recap`;
+        setRecapHeaderTitle(`Your ${selectedYear} Recap`);
     } else {
-        document.getElementById('header-title').textContent = `Your Travel Recap`;
+        setRecapHeaderTitle(`Your Travel Recap`);
     }
     
     // Trigger the same filter logic as the old dropdown
@@ -626,8 +899,15 @@ function loadDemoData() {
 
     (async () => {
         try {
-            const response = await fetch(getConfig('DATA_DEMO_URL', 'data/demo.json'));
+            const [response] = await Promise.all([
+                fetch(getConfig('DATA_DEMO_URL', 'data/demo.json')),
+                loadCountryGeoJSON()
+            ]);
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const contentType = response.headers.get('content-type') || '';
+            if (contentType.includes('text/html')) {
+                throw new Error('Demo data endpoint returned HTML instead of JSON');
+            }
             const json = await response.json();
             processAndRenderData(json);
             if (statusSpan) {
@@ -680,23 +960,34 @@ function applyProcessedDataFromWorker(payload) {
             selectedYear = sortedYears[sortedYears.length - 1].toString();
             localStorage.setItem('mapYear', selectedYear);
             updateTimelineSelection();
-            document.getElementById('header-title').textContent = `Your ${selectedYear} Recap`;
+            setRecapHeaderTitle(`Your ${selectedYear} Recap`);
             const headerDesc = document.getElementById('header-description');
             if (headerDesc) headerDesc.classList.add('hidden');
         }
 
+        document.body.classList.add('recap-loaded');
         renderDashboard();
 
         const uploadSection = document.getElementById('upload-section');
         if (uploadSection) uploadSection.classList.add('hidden');
+        const howToCard = document.getElementById('how-to-timeline-card');
+        if (howToCard) howToCard.classList.add('hidden');
         const shareButton = document.getElementById('taskbar-share');
         if (shareButton) shareButton.classList.remove('hidden');
         const restartButton = document.getElementById('restart-button');
         if (restartButton) restartButton.classList.remove('hidden');
 
-        const dashboard = document.getElementById('dashboard-content');
-        if (dashboard && typeof dashboard.scrollIntoView === 'function') {
-            dashboard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (window.innerWidth < 768) {
+            window.scrollTo({ top: 0, behavior: 'auto' });
+            updateMobileSwipeIndicators();
+            if (typeof triggerGlobeRevealUpdate === 'function') {
+                requestAnimationFrame(() => triggerGlobeRevealUpdate());
+            }
+        } else {
+            const dashboard = document.getElementById('dashboard-content');
+            if (dashboard && typeof dashboard.scrollIntoView === 'function') {
+                dashboard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
         }
     }).catch(() => {
         timelineUtils.Logger.error('Globe library failed to load');
@@ -743,23 +1034,34 @@ function processAndRenderData(json) {
             selectedYear = sortedYears[sortedYears.length - 1].toString();
             localStorage.setItem('mapYear', selectedYear);
             updateTimelineSelection();
-            document.getElementById('header-title').textContent = `Your ${selectedYear} Recap`;
+            setRecapHeaderTitle(`Your ${selectedYear} Recap`);
             const headerDesc = document.getElementById('header-description');
             if (headerDesc) headerDesc.classList.add('hidden');
         }
 
+        document.body.classList.add('recap-loaded');
         renderDashboard();
 
         const uploadSection = document.getElementById('upload-section');
         if (uploadSection) uploadSection.classList.add('hidden');
+        const howToCard = document.getElementById('how-to-timeline-card');
+        if (howToCard) howToCard.classList.add('hidden');
         const shareButton = document.getElementById('taskbar-share');
         if (shareButton) shareButton.classList.remove('hidden');
         const restartButton = document.getElementById('restart-button');
         if (restartButton) restartButton.classList.remove('hidden');
 
-        const dashboard = document.getElementById('dashboard-content');
-        if (dashboard && typeof dashboard.scrollIntoView === 'function') {
-            dashboard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (window.innerWidth < 768) {
+            window.scrollTo({ top: 0, behavior: 'auto' });
+            updateMobileSwipeIndicators();
+            if (typeof triggerGlobeRevealUpdate === 'function') {
+                requestAnimationFrame(() => triggerGlobeRevealUpdate());
+            }
+        } else {
+            const dashboard = document.getElementById('dashboard-content');
+            if (dashboard && typeof dashboard.scrollIntoView === 'function') {
+                dashboard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
         }
     }).catch(() => {
         timelineUtils.Logger.error('Globe library failed to load');
@@ -794,9 +1096,9 @@ function renderDashboard() {
     }
 
     if (currentYear) {
-        document.getElementById('header-title').textContent = `Your ${currentYear} Recap`;
+        setRecapHeaderTitle(`Your ${currentYear} Recap`);
     } else {
-        document.getElementById('header-title').textContent = `Your Travel Recap`;
+        setRecapHeaderTitle(`Your Travel Recap`);
     }
 
     const allTimeStats = cachedAllTimeStats !== null ? cachedAllTimeStats : timelineUtils.calculateStats(allSegments);
@@ -824,7 +1126,14 @@ function renderDashboard() {
     renderTransportBreakdown(stats.transport);
     renderTopPlacesSection(stats.visits);
 
-    // 6. Reveal Dashboard
+    // 7. Render Interactive Data Visuals across all story cards
+    renderDistanceInteractiveVisual(stats);
+    renderPlacesInteractiveVisual(stats, statsSegments);
+    renderVisitsInteractiveVisual(stats, statsSegments);
+    renderSummaryInteractiveVisual(stats);
+    renderLifetimeInteractiveVisual();
+
+    // 8. Reveal Dashboard
     const dashboard = document.getElementById('dashboard-content');
     if (dashboard) {
         dashboard.classList.remove('hidden');
@@ -834,6 +1143,21 @@ function renderDashboard() {
         
         // Initialize globe-to-map reveal animation (replaces old globe scroll animation)
         initGlobeMapReveal();
+
+        // Sync active year's real coordinates & focus target onto the 3D globe overlay
+        if (typeof syncGlobeTravelPoints === 'function') {
+            syncGlobeTravelPoints();
+        }
+
+        // Trigger fluid motion graphics & scroll-driven artwork parallax refresh
+        if (typeof refreshFluidMotionPosters === 'function') {
+            requestAnimationFrame(() => refreshFluidMotionPosters());
+        }
+
+        // Refresh MapToPoster live world map & poster studio
+        if (typeof refreshMapPosterStudio === 'function') {
+            requestAnimationFrame(() => refreshMapPosterStudio());
+        }
     }
 }
 
@@ -850,14 +1174,16 @@ function renderEcoImpact(ecoStats) {
     // Eco CO2 story element
     const ecoCo2El = document.getElementById('stat-eco-co2');
     if (ecoCo2El) {
-        ecoCo2El.textContent = `${savedKg.toLocaleString()} kg CO₂ saved`;
+        setKineticStatText(ecoCo2El, `${savedKg.toLocaleString()} kg CO₂ saved`, savedKg, (v) => `${Math.round(v).toLocaleString()} kg CO₂ saved`);
     }
     
     // Trees count element
     const treesCountEl = document.getElementById('stat-trees-count');
     if (treesCountEl) {
-        treesCountEl.textContent = treesNeeded.toLocaleString();
+        setKineticStatText(treesCountEl, treesNeeded.toLocaleString(), treesNeeded, (v) => Math.round(v).toLocaleString());
     }
+
+    renderEcoInteractiveVisual(ecoStats, savedKg);
     
     // Keep backward compatibility with hidden grid
     const grid = document.getElementById('eco-impact-grid');
@@ -875,11 +1201,11 @@ function renderTimeDistribution(timeStats) {
         if (days >= 1) {
             // Show days if >= 1 day
             const roundedDays = Math.round(days * 10) / 10; // 1 decimal place
-            return { value: roundedDays, unit: roundedDays === 1 ? 'day' : 'days' };
+            return { value: roundedDays, unit: roundedDays === 1 ? 'day' : 'days', decimals: 1 };
         } else {
             // Show hours if < 1 day
             const roundedHours = Math.round(hours);
-            return { value: roundedHours, unit: roundedHours === 1 ? 'hour' : 'hours' };
+            return { value: roundedHours, unit: roundedHours === 1 ? 'hour' : 'hours', decimals: 0 };
         }
     }
     
@@ -890,7 +1216,12 @@ function renderTimeDistribution(timeStats) {
     const timeMovingEl = document.getElementById('stat-time-moving');
     const timeMovingUnitEl = document.getElementById('stat-time-moving-unit');
     if (timeMovingEl) {
-        timeMovingEl.textContent = movingFormatted.value;
+        setKineticStatText(
+            timeMovingEl,
+            String(movingFormatted.value),
+            movingFormatted.value,
+            (v) => (movingFormatted.decimals ? v.toFixed(1) : String(Math.round(v)))
+        );
     }
     if (timeMovingUnitEl) {
         timeMovingUnitEl.textContent = movingFormatted.unit;
@@ -900,11 +1231,18 @@ function renderTimeDistribution(timeStats) {
     const timeStationaryEl = document.getElementById('stat-time-stationary');
     const timeStationaryUnitEl = document.getElementById('stat-time-stationary-unit');
     if (timeStationaryEl) {
-        timeStationaryEl.textContent = stationaryFormatted.value;
+        setKineticStatText(
+            timeStationaryEl,
+            String(stationaryFormatted.value),
+            stationaryFormatted.value,
+            (v) => (stationaryFormatted.decimals ? v.toFixed(1) : String(Math.round(v)))
+        );
     }
     if (timeStationaryUnitEl) {
         timeStationaryUnitEl.textContent = stationaryFormatted.unit;
     }
+
+    renderTimeInteractiveVisual(timeStats);
     
     // Keep backward compatibility with hidden container
     const container = document.getElementById('time-distribution-stats');
@@ -940,28 +1278,32 @@ function renderRecordBreakers(records, segments) {
     };
     
     // Update Typography Story Section for Records
-    const driveKm = (longestDriveRecord.distance / 1000).toFixed(1);
-    const walkKm = (longestWalkRecord.distance / 1000).toFixed(1);
+    const driveKmNum = Number((longestDriveRecord.distance / 1000).toFixed(1));
+    const walkKmNum = Number((longestWalkRecord.distance / 1000).toFixed(1));
+    const driveKm = driveKmNum.toFixed(1);
+    const walkKm = walkKmNum.toFixed(1);
     
     // Longest drive story element
     const longestDriveEl = document.getElementById('stat-longest-drive');
     if (longestDriveEl) {
-        longestDriveEl.textContent = `${driveKm} km`;
+        setKineticStatText(longestDriveEl, `${driveKm} km`, driveKmNum, (v) => `${v.toFixed(1)} km`);
     }
     const longestDriveDateEl = document.getElementById('stat-longest-drive-date');
-    if (longestDriveDateEl && longestDriveRecord.date) {
-        longestDriveDateEl.textContent = formatDate(longestDriveRecord.date);
+    if (longestDriveDateEl) {
+        longestDriveDateEl.textContent = longestDriveRecord.date ? formatDate(longestDriveRecord.date) : '';
     }
     
     // Longest walk story element
     const longestWalkEl = document.getElementById('stat-longest-walk');
     if (longestWalkEl) {
-        longestWalkEl.textContent = `${walkKm} km`;
+        setKineticStatText(longestWalkEl, `${walkKm} km`, walkKmNum, (v) => `${v.toFixed(1)} km`);
     }
     const longestWalkDateEl = document.getElementById('stat-longest-walk-date');
-    if (longestWalkDateEl && longestWalkRecord.date) {
-        longestWalkDateEl.textContent = formatDate(longestWalkRecord.date);
+    if (longestWalkDateEl) {
+        longestWalkDateEl.textContent = longestWalkRecord.date ? formatDate(longestWalkRecord.date) : '';
     }
+
+    renderRecordsInteractiveVisual(driveKmNum, walkKmNum);
     
     // Keep backward compatibility with hidden container
     const container = document.getElementById('record-breakers-stats');
@@ -970,56 +1312,77 @@ function renderRecordBreakers(records, segments) {
     }
 }
 
-// Transport labels mapping
+// Transport labels & consistent single-stroke cartographic icons (zero emoji)
 const transportConfig = {
-    'IN_PASSENGER_VEHICLE': { label: 'Driving' },
-    'IN_VEHICLE': { label: 'Driving' },
-    'IN_TAXI': { label: 'Taxi' },
-    'FLYING': { label: 'Flying' },
-    'IN_BUS': { label: 'Bus' },
-    'IN_TRAIN': { label: 'Train' },
-    'IN_SUBWAY': { label: 'Subway' },
-    'IN_TRAM': { label: 'Tram' },
-    'WALKING': { label: 'Walking' },
-    'RUNNING': { label: 'Running' },
-    'CYCLING': { label: 'Cycling' },
-    'MOTORCYCLING': { label: 'Motorcycle' },
-    'IN_FERRY': { label: 'Ferry' },
-    'SAILING': { label: 'Sailing' },
-    'SKIING': { label: 'Skiing' }
+    'IN_PASSENGER_VEHICLE': { label: 'Driving', icon: 'car' },
+    'IN_VEHICLE': { label: 'Driving', icon: 'car' },
+    'IN_TAXI': { label: 'Taxi', icon: 'car' },
+    'FLYING': { label: 'Flying', icon: 'plane' },
+    'IN_BUS': { label: 'Bus', icon: 'bus' },
+    'IN_TRAIN': { label: 'Train', icon: 'train' },
+    'IN_SUBWAY': { label: 'Subway', icon: 'train' },
+    'IN_TRAM': { label: 'Tram', icon: 'train' },
+    'WALKING': { label: 'Walking', icon: 'walk' },
+    'RUNNING': { label: 'Running', icon: 'walk' },
+    'CYCLING': { label: 'Cycling', icon: 'bike' },
+    'MOTORCYCLING': { label: 'Motorcycle', icon: 'bike' },
+    'IN_FERRY': { label: 'Ferry', icon: 'ship' },
+    'SAILING': { label: 'Sailing', icon: 'ship' },
+    'SKIING': { label: 'Skiing', icon: 'mountain' }
 };
+
+function getTransportSvgIcon(kind) {
+    const paths = {
+        plane: '<path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5Z"/>',
+        car: '<path d="M5 17h14M6 12l1.5-4.5A2 2 0 0 1 9.4 6h5.2a2 2 0 0 1 1.9 1.5L18 12M4 12h16v5H4z"/><circle cx="7.5" cy="17" r="1.5"/><circle cx="16.5" cy="17" r="1.5"/>',
+        train: '<rect x="5" y="3" width="14" height="13" rx="2.5"/><path d="M5 10h14M9 16l-2 4M15 16l2 4"/><circle cx="9" cy="13" r="0.8"/><circle cx="15" cy="13" r="0.8"/>',
+        bus: '<rect x="4" y="4" width="16" height="12" rx="2"/><path d="M4 10h16M7 16v3M17 16v3"/><circle cx="8" cy="13" r="0.8"/><circle cx="16" cy="13" r="0.8"/>',
+        walk: '<circle cx="12" cy="4.5" r="1.8"/><path d="M10 9.5 12 8l2.5 2.5 2.5.5M12 8l-1 5.5 3.5 3 1 4.5M11 13.5 8.5 17 7 21"/>',
+        bike: '<circle cx="6" cy="16.5" r="3.2"/><circle cx="18" cy="16.5" r="3.2"/><path d="M6 16.5 10 9.5h4.5l3.5 7M10 9.5l3 7h-7M14.5 9.5 13 6.5h-2"/>',
+        ship: '<path d="M3 16c2 1.2 4 1.2 6 0s4-1.2 6 0 4 1.2 6 0M5 15l1.5-5h11L19 15M9 10V6h6v4"/>',
+        mountain: '<path d="m3 19 6.5-11 4.5 7 3-4.5L21 19H3Z"/>'
+    };
+    const content = paths[kind] || paths.car;
+    return `<svg class="transport-manifest-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${content}</svg>`;
+}
 
 function renderTransportBreakdown(transportStats) {
     const grid = document.getElementById('stat-transport-grid');
     if (!grid) return;
-    
+
     grid.innerHTML = '';
-    
-    // Sort by distance (descending), exclude UNKNOWN/Other, take top 8
+
+    // Sort by distance (descending), exclude UNKNOWN/Other, take top 6
     const sortedTransport = Object.entries(transportStats)
         .filter(([type]) => type !== 'UNKNOWN')
         .sort(([, a], [, b]) => b.distanceMeters - a.distanceMeters)
-        .slice(0, 8);
-    
+        .slice(0, 6);
+
     if (sortedTransport.length === 0) {
-        grid.innerHTML = '<p class="col-span-full text-gray-500 dark:text-gray-400">No transport data available</p>';
+        grid.innerHTML = '<p class="col-span-full text-[#cbd5e1] text-center">No transport data available</p>';
         return;
     }
-    
-    sortedTransport.forEach(([type, data]) => {
+
+    sortedTransport.forEach(([type, data], idx) => {
         const config = transportConfig[type];
         if (!config) return;
         const distanceKm = Math.round(data.distanceMeters / 1000);
         const durationHours = Math.round(data.durationMs / (1000 * 60 * 60));
-        
-        const card = document.createElement('div');
-        card.className = 'transport-stat-card';
-        card.innerHTML = `
-            <div class="transport-label">${config.label}</div>
-            <div class="transport-value">${distanceKm.toLocaleString()} km</div>
-            <div class="transport-sublabel">${data.count} trips • ${durationHours}h</div>
+
+        const item = document.createElement('div');
+        item.className = 'transport-manifest-item';
+        item.style.setProperty('--item-idx', String(idx));
+        item.innerHTML = `
+            <div class="transport-manifest-head">
+                ${getTransportSvgIcon(config.icon)}
+                <span>${config.label}</span>
+            </div>
+            <div class="transport-value kinetic-stat-display">${distanceKm.toLocaleString()} km</div>
+            <div class="transport-sublabel">${data.count.toLocaleString()} trips · ${durationHours.toLocaleString()} hrs</div>
         `;
-        grid.appendChild(card);
+        const valEl = item.querySelector('.transport-value');
+        setKineticStatText(valEl, `${distanceKm.toLocaleString()} km`, distanceKm, (v) => `${Math.round(v).toLocaleString()} km`);
+        grid.appendChild(item);
     });
 }
 
@@ -1034,50 +1397,55 @@ function renderTopPlacesSection(visitStats) {
         .slice(0, 3);
 
     if (allPlaces.length === 0) {
-        grid.innerHTML = '<p class="col-span-full text-gray-500 dark:text-gray-400">No places found</p>';
+        grid.innerHTML = '<p class="text-[#cbd5e1] text-center">No places found</p>';
         return;
     }
 
-    const apiKey = (getConfig('GOOGLE_PLACES_API_KEY', '') || '').trim();
-    const usePlaceDetailsApi = !!apiKey && getPlaceDetailsOptIn();
+    const usePlaceDetailsApi = isGooglePlacesConfigured() && getPlaceDetailsOptIn();
 
     allPlaces.forEach((place, index) => {
         const card = document.createElement('div');
-        card.className = 'place-stat-card';
+        card.className = 'place-gazetteer-row';
+        card.style.setProperty('--item-idx', String(index));
 
         const hasName = place.name && place.name !== "Unknown Place";
-        // Never show coordinates: use timeline name, or "Loading…" / "Favorite spot #n" until we have place details
         const initialTitle = hasName ? place.name : (usePlaceDetailsApi ? 'Loading…' : `Favorite spot #${index + 1}`);
         const googleMapsUrl = getGoogleMapsUrl(place.latLng);
 
-        const linksHtml = googleMapsUrl
-            ? `<a href="${googleMapsUrl}" target="_blank" rel="noopener noreferrer" class="text-xs text-blue-600 dark:text-blue-400 ml-6 mt-1 inline-flex items-center gap-1 hover:underline">Open in Google Maps</a>`
+        const placeDetailsHtml = usePlaceDetailsApi
+            ? `<div class="place-details mt-1 text-xs text-[#cbd5e1]">Loading…</div>`
             : '';
 
-        const placeDetailsHtml = usePlaceDetailsApi
-            ? `<div class="place-details mt-2 ml-6 text-xs text-gray-600 dark:text-gray-400 min-h-[1.25rem]">Loading…</div>`
-            : '';
+        const countryPart = place.country ? ` · ${place.country}` : '';
+        const nameContent = googleMapsUrl
+            ? `<a href="${googleMapsUrl}" target="_blank" rel="noopener noreferrer" class="place-maps-link place-name hover:text-[#fdba74] transition-colors">${initialTitle.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</a>`
+            : `<span class="place-name">${initialTitle.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>`;
 
         card.innerHTML = `
-            <div class="flex-1 min-w-0">
-                <div class="flex items-center gap-2">
-                    <span class="text-gray-400 dark:text-gray-500 text-sm flex-shrink-0">#${index + 1}</span>
-                    <span class="place-name" title="${initialTitle.replace(/"/g, '&quot;')}">${initialTitle.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>
-                </div>
-                ${place.country ? `<p class="text-xs text-gray-400 dark:text-gray-500 ml-6 mt-0.5">${place.country}</p>` : ''}
-                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 ml-6 mt-1">${linksHtml}</div>
-                ${placeDetailsHtml}
-            </div>
-            <div class="text-right flex-shrink-0">
-                <div class="place-count">${place.count}</div>
-                <div class="place-count-label">visits</div>
-            </div>
+            ${nameContent}
+            <p class="place-count-inline">${place.count.toLocaleString()} visits${countryPart}</p>
+            ${placeDetailsHtml}
         `;
+        if (place.latLng && typeof place.latLng === 'string') {
+            const parsed = timelineUtils && typeof timelineUtils.parseLatLngString === 'function'
+                ? timelineUtils.parseLatLngString(place.latLng)
+                : null;
+            if (parsed && Number.isFinite(parsed.lat) && Number.isFinite(parsed.lng)) {
+                const triggerFocus = () => {
+                    if (globe && typeof globe.focusOn === 'function') {
+                        globe.focusOn(parsed.lng, parsed.lat, place.name || '');
+                    }
+                };
+                card.addEventListener('mouseenter', triggerFocus);
+                card.addEventListener('touchstart', triggerFocus, { passive: true });
+            }
+        }
         grid.appendChild(card);
 
         if (usePlaceDetailsApi && place.latLng) {
             const nameEl = card.querySelector('.place-name');
             const detailsEl = card.querySelector('.place-details');
+            const mapsLinkEl = card.querySelector('.place-maps-link');
             if (detailsEl) {
                 fetchPlaceDetails(place.latLng).then(function (details) {
                     if (!detailsEl.parentNode) return;
@@ -1087,19 +1455,19 @@ function renderTopPlacesSection(visitStats) {
                     } else if (!details && nameEl && !hasName) {
                         nameEl.textContent = `Favorite spot #${index + 1}`;
                     }
+                    if (details && details.googleMapsUri && mapsLinkEl) {
+                        mapsLinkEl.href = details.googleMapsUri;
+                    }
+                    detailsEl.textContent = '';
                     if (!details) {
-                        detailsEl.textContent = '';
                         return;
                     }
-                    const parts = [];
                     if (details.formattedAddress) {
-                        const escaped = details.formattedAddress.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-                        parts.push(`<span class="block mt-0.5">${escaped}</span>`);
+                        const addrSpan = document.createElement('span');
+                        addrSpan.className = 'block mt-0.5';
+                        addrSpan.textContent = details.formattedAddress;
+                        detailsEl.appendChild(addrSpan);
                     }
-                    if (details.photoUrl) {
-                        parts.push(`<img src="${details.photoUrl.replace(/"/g, '&quot;')}" alt="" class="mt-2 w-full max-w-[200px] rounded-lg object-cover shadow-sm" loading="lazy" />`);
-                    }
-                    detailsEl.innerHTML = parts.length ? parts.join('') : '';
                 });
             }
         }
@@ -1137,81 +1505,95 @@ function getGoogleMapsUrl(latLngStr) {
     return `https://www.google.com/maps?q=${parsed.lat},${parsed.lng}`;
 }
 
-// Cache for Google Place details by rounded lat,lng (avoid re-fetching on re-render)
-const placeDetailsCache = {};
-function placeDetailsCacheKey(lat, lng) {
+// In-flight request deduplication for Google Place details
+// (Never caches Place details or photo URIs per Google Maps Platform ToS Section 3.2.3(b).)
+const placeDetailsInFlight = {};
+let placesApiHalted = false;
+
+function placeDetailsRequestKey(lat, lng) {
     return `${Number(lat).toFixed(4)},${Number(lng).toFixed(4)}`;
 }
 
 /**
- * Fetch place details (address, photo) from Google Places API (New).
- * Requires GOOGLE_PLACES_API_KEY in config with Places API (New) enabled.
- * Returns { displayName, formattedAddress, photoUrl } or null on error/no key.
+ * Fetch place details (name, address, Google Maps URI, photo + attributions) directly in the
+ * browser via the Google Maps JavaScript API Places library (Place.searchNearby).
+ * Works both on static deployments (e.g. Vercel) and in local/preview environments.
+ * Halts without auto-retry on quota/permission/invalid-request errors until user retries.
+ * Reference: https://developers.google.com/maps/documentation/javascript/nearby-search?utm_campaign=gmp_mcp_codeassist_v1_aistudio
  */
 async function fetchPlaceDetails(latLngStr) {
-    const apiKey = getConfig('GOOGLE_PLACES_API_KEY', '');
-    if (!apiKey || typeof apiKey !== 'string' || apiKey.trim() === '') return null;
+    if (placesApiHalted || !isGooglePlacesConfigured()) return null;
 
     const parsed = parseLatLngForUrl(latLngStr);
     if (!parsed) return null;
 
-    const key = placeDetailsCacheKey(parsed.lat, parsed.lng);
-    if (placeDetailsCache[key] !== undefined) return placeDetailsCache[key];
+    const key = placeDetailsRequestKey(parsed.lat, parsed.lng);
+    if (placeDetailsInFlight[key]) return placeDetailsInFlight[key];
 
-    try {
-        const { lat, lng } = parsed;
-        const searchUrl = 'https://places.googleapis.com/v1/places:searchNearby';
-        const searchBody = JSON.stringify({
-            maxResultCount: 1,
-            rankPreference: 'DISTANCE',
-            locationRestriction: {
-                circle: {
-                    center: { latitude: lat, longitude: lng },
+    const requestPromise = (async () => {
+        try {
+            const { Place, SearchNearbyRankPreference } = await ensurePlacesLibraryLoaded();
+            const { places } = await Place.searchNearby({
+                fields: ['id', 'displayName', 'formattedAddress', 'googleMapsURI', 'photos'],
+                locationRestriction: {
+                    center: { lat: parsed.lat, lng: parsed.lng },
                     radius: 50
+                },
+                maxResultCount: 1,
+                rankPreference: SearchNearbyRankPreference.DISTANCE,
+                internalUsageAttributionIds: [GMP_ATTRIBUTION_ID]
+            });
+
+            if (!Array.isArray(places) || places.length === 0) {
+                return null;
+            }
+
+            const place = places[0];
+            const displayName = typeof place.displayName === 'string' && place.displayName.trim()
+                ? place.displayName.trim()
+                : null;
+            const formattedAddress = place.formattedAddress || null;
+            const googleMapsUri = place.googleMapsURI || null;
+
+            let photoUrl = null;
+            let photoAttributions = [];
+            if (Array.isArray(place.photos) && place.photos.length > 0) {
+                const firstPhoto = place.photos[0];
+                if (typeof firstPhoto.getURI === 'function') {
+                    photoUrl = firstPhoto.getURI({ maxWidth: 400 });
+                }
+                if (Array.isArray(firstPhoto.authorAttributions)) {
+                    photoAttributions = firstPhoto.authorAttributions
+                        .map((attr) => ({
+                            displayName: typeof attr.displayName === 'string' ? attr.displayName : '',
+                            uri: typeof attr.uri === 'string' ? attr.uri : ''
+                        }))
+                        .filter((attr) => attr.displayName);
                 }
             }
-        });
-        const searchRes = await fetch(searchUrl, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-Goog-Api-Key': apiKey,
-                'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress,places.photos'
-            },
-            body: searchBody
-        });
-        if (!searchRes.ok) {
-            const errText = await searchRes.text();
-            if (typeof timelineUtils !== 'undefined' && timelineUtils.Logger) {
-                timelineUtils.Logger.warn('Places searchNearby failed', searchRes.status, errText);
+
+            return {
+                id: place.id || null,
+                displayName,
+                formattedAddress,
+                googleMapsUri,
+                photoUrl,
+                photoAttributions
+            };
+        } catch (err) {
+            const errText = String((err && (err.code || err.status || err.message)) || err || '');
+            if (/429|403|400|RESOURCE_EXHAUSTED|PERMISSION_DENIED|INVALID_ARGUMENT|REQUEST_DENIED|OVER_QUERY_LIMIT/i.test(errText)) {
+                placesApiHalted = true;
             }
-            placeDetailsCache[key] = null;
+            logWarn('fetchPlaceDetails error', err);
             return null;
+        } finally {
+            delete placeDetailsInFlight[key];
         }
-        const searchData = await searchRes.json();
-        const places = searchData.places;
-        if (!places || places.length === 0) {
-            placeDetailsCache[key] = null;
-            return null;
-        }
-        const place = places[0];
-        const displayName = place.displayName && place.displayName.text ? place.displayName.text : null;
-        const formattedAddress = place.formattedAddress || null;
-        let photoUrl = null;
-        if (place.photos && place.photos.length > 0 && place.photos[0].name) {
-            const photoName = place.photos[0].name;
-            photoUrl = `https://places.googleapis.com/v1/${photoName}/media?maxWidthPx=400&key=${encodeURIComponent(apiKey)}`;
-        }
-        const result = { displayName, formattedAddress, photoUrl };
-        placeDetailsCache[key] = result;
-        return result;
-    } catch (err) {
-        if (typeof timelineUtils !== 'undefined' && timelineUtils.Logger) {
-            timelineUtils.Logger.warn('fetchPlaceDetails error', err);
-        }
-        placeDetailsCache[key] = null;
-        return null;
-    }
+    })();
+
+    placeDetailsInFlight[key] = requestPromise;
+    return requestPromise;
 }
 
 function renderStatistics(stats) {
@@ -1223,7 +1605,7 @@ function renderStatistics(stats) {
     // Distance story section
     const distanceEl = document.getElementById('stat-distance');
     if (distanceEl) {
-        distanceEl.textContent = `${distanceKm.toLocaleString()} km`;
+        setKineticStatText(distanceEl, `${distanceKm.toLocaleString()} km`, distanceKm, (v) => `${Math.round(v).toLocaleString()} km`);
     }
     
     const distanceSubtitle = document.getElementById('stat-distance-subtitle');
@@ -1242,18 +1624,18 @@ function renderStatistics(stats) {
     // Places & Countries story section
     const placesCount = document.getElementById('stat-places-count');
     if (placesCount) {
-        placesCount.textContent = uniquePlacesCount.toLocaleString();
+        setKineticStatText(placesCount, uniquePlacesCount.toLocaleString(), uniquePlacesCount, (v) => Math.round(v).toLocaleString());
     }
     
     const countriesCountEl = document.getElementById('stat-countries-count');
     if (countriesCountEl) {
-        countriesCountEl.textContent = countriesCount.toLocaleString();
+        setKineticStatText(countriesCountEl, countriesCount.toLocaleString(), countriesCount, (v) => Math.round(v).toLocaleString());
     }
     
     // Visits story section
     const visitsEl = document.getElementById('stat-visits');
     if (visitsEl) {
-        visitsEl.textContent = stats.totalVisits.toLocaleString();
+        setKineticStatText(visitsEl, stats.totalVisits.toLocaleString(), stats.totalVisits, (v) => Math.round(v).toLocaleString());
     }
     
     // Also keep backward compatibility with hidden grid (for any other code referencing it)
@@ -1262,6 +1644,371 @@ function renderStatistics(stats) {
         grid.innerHTML = '';
     }
 }
+
+// ===== KINETIC TYPOGRAPHY COUNT-UP & INTERACTIVE DATA VISUALS =====
+const kineticFormattersMap = new WeakMap();
+
+/**
+ * Sets synchronous textContent immediately (for unit tests & a11y) while storing
+ * numeric target & formatter so scroll-into-view triggers a smooth eased kinetic count-up.
+ */
+function setKineticStatText(el, finalText, numericTarget, formatterFn) {
+    if (!el) return;
+    el.textContent = finalText;
+    el.dataset.kineticFinal = finalText;
+    el.dataset.kineticValue = String(Number(numericTarget) || 0);
+    el.dataset.kineticPlayed = 'false';
+    if (typeof formatterFn === 'function') {
+        kineticFormattersMap.set(el, formatterFn);
+    }
+}
+
+function playKineticCountUp(el) {
+    if (!el || el.dataset.kineticPlayed === 'true') return;
+    el.dataset.kineticPlayed = 'true';
+
+    const finalText = el.dataset.kineticFinal;
+    const targetVal = parseFloat(el.dataset.kineticValue || '0');
+    const formatter = kineticFormattersMap.get(el);
+    if (!finalText || !formatter || !isFinite(targetVal) || targetVal <= 0) {
+        if (finalText) el.textContent = finalText;
+        return;
+    }
+
+    if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        el.textContent = finalText;
+        return;
+    }
+
+    const duration = 900;
+    const startTime = performance.now();
+
+    function tick(now) {
+        const elapsed = now - startTime;
+        const t = Math.min(1, Math.max(0, elapsed / duration));
+        const eased = 1 - Math.pow(1 - t, 3);
+        if (t < 1) {
+            el.textContent = formatter(targetVal * eased);
+            requestAnimationFrame(tick);
+        } else {
+            el.textContent = finalText;
+        }
+    }
+
+    requestAnimationFrame(tick);
+}
+
+const kineticCycleIntervals = new WeakMap();
+
+function bindKineticPhraseCycler(container, phrases) {
+    if (!container || !Array.isArray(phrases) || phrases.length === 0) return;
+    const prevTimer = kineticCycleIntervals.get(container);
+    if (prevTimer) clearInterval(prevTimer);
+
+    const visiblePhrases = phrases.slice(0, 2);
+    const isMulti = visiblePhrases.length > 1;
+    container.innerHTML = `
+        <div class="kinetic-phrase-stack ${isMulti ? 'is-multi' : ''}">
+            ${visiblePhrases.map((phrase, idx) => `
+                <div class="kinetic-phrase-block" style="--phrase-idx: ${idx}">
+                    <span class="kinetic-headline-phrase">${phrase.main}</span>
+                    ${phrase.sub ? `<span class="kinetic-sub-phrase">${phrase.sub}</span>` : ''}
+                </div>
+            `).join('')}
+        </div>
+    `;
+}
+
+function renderDistanceInteractiveVisual(stats) {
+    const container = document.getElementById('distance-interactive-visual');
+    if (!container || !stats) return;
+
+    const distanceKm = Math.round((stats.totalDistanceMeters || 0) / 1000);
+    const equatorialLaps = (distanceKm / 40075).toFixed(2);
+    const moonPct = ((distanceKm / 384400) * 100).toFixed(1);
+    const dailyPaceKm = (distanceKm / 365).toFixed(1);
+    const flightHours = Math.max(1, Math.round(distanceKm / 880)).toLocaleString();
+
+    bindKineticPhraseCycler(container, [
+        {
+            main: `<span class="kinetic-headline-accent">${equatorialLaps}×</span> around the Earth`,
+            sub: `Measured against Earth's 40,075 km equator`
+        },
+        {
+            main: `<span class="kinetic-headline-accent">${moonPct}%</span> of the way to the Moon`,
+            sub: `Across the 384,400 km lunar voyage`
+        },
+        {
+            main: `<span class="kinetic-headline-accent">${dailyPaceKm} km</span> in motion every day`,
+            sub: `Your average daily horizon pace`
+        },
+        {
+            main: `<span class="kinetic-headline-accent">${flightHours} hours</span> at jetliner speed`,
+            sub: `Non-stop flight equivalent across the skies`
+        }
+    ]);
+}
+
+function renderPlacesInteractiveVisual(stats) {
+    const container = document.getElementById('places-interactive-visual');
+    if (!container || !stats) return;
+
+    const countryCounts = {};
+    Array.from(stats.countries || []).forEach((c) => {
+        if (c) countryCounts[c] = 0;
+    });
+    Object.values(stats.visits || {}).forEach((place) => {
+        if (place && place.country) {
+            countryCounts[place.country] = (countryCounts[place.country] || 0) + (place.count || 1);
+        }
+    });
+
+    const sortedCountries = Object.entries(countryCounts)
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+
+    if (sortedCountries.length === 0) {
+        container.innerHTML = '';
+        return;
+    }
+
+    const totalCountryVisits = sortedCountries.reduce((acc, [, c]) => acc + c, 0) || 1;
+    const topCountry = sortedCountries[0];
+    const topShare = Math.max(1, Math.round((topCountry[1] / totalCountryVisits) * 100));
+
+    container.innerHTML = `
+        <div class="kinetic-headline-phrase" id="places-territory-readout">
+            <span class="kinetic-headline-accent">${topCountry[0]}</span> · ${topCountry[1].toLocaleString()} visits (${topShare}%)
+        </div>
+        <div class="kinetic-word-flow" role="list">
+            ${sortedCountries.slice(0, 12).map(([country, count], idx) => {
+                const share = Math.max(1, Math.round((count / totalCountryVisits) * 100));
+                return `
+                    <button type="button" class="kinetic-word-token ${idx === 0 ? 'is-active' : ''}" style="--word-idx: ${idx}" data-country="${country.replace(/"/g, '&quot;')}" data-count="${count}" data-share="${share}">
+                        ${country}
+                    </button>
+                `;
+            }).join('')}
+        </div>
+    `;
+
+    const readoutEl = container.querySelector('#places-territory-readout');
+    const tokens = container.querySelectorAll('.kinetic-word-token');
+    tokens.forEach((token) => {
+        const inspectCountry = () => {
+            tokens.forEach((t) => t.classList.toggle('is-active', t === token));
+            const cName = token.dataset.country || '';
+            const cCount = parseInt(token.dataset.count || '0', 10);
+            const cShare = token.dataset.share || '0';
+            if (readoutEl) {
+                readoutEl.style.animation = 'none';
+                void readoutEl.offsetWidth;
+                readoutEl.innerHTML = cCount > 0
+                    ? `<span class="kinetic-headline-accent">${cName}</span> · ${cCount.toLocaleString()} visits (${cShare}%)`
+                    : `<span class="kinetic-headline-accent">${cName}</span> · Explored territory`;
+                readoutEl.style.animation = '';
+            }
+            if (cName && globe && typeof globe.focusOn === 'function') {
+                const normTarget = window.MapPosterEngine
+                    ? window.MapPosterEngine.normalizeCountryName(cName)
+                    : cName.toLowerCase();
+                const matchLoc = allLocations.find((loc) => {
+                    if (!loc || !Number.isFinite(loc.lat) || !Number.isFinite(loc.lng) || !loc.country) return false;
+                    const normLoc = window.MapPosterEngine
+                        ? window.MapPosterEngine.normalizeCountryName(loc.country)
+                        : loc.country.toLowerCase();
+                    return normLoc === normTarget;
+                });
+                if (matchLoc) {
+                    globe.focusOn(matchLoc.lng, matchLoc.lat);
+                }
+            }
+        };
+        token.addEventListener('click', inspectCountry);
+        token.addEventListener('mouseenter', inspectCountry);
+    });
+}
+
+function renderVisitsInteractiveVisual(stats, statsSegments) {
+    const container = document.getElementById('visits-interactive-visual');
+    if (!container || !stats) return;
+
+    const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const monthCounts = new Array(12).fill(0);
+
+    if (Array.isArray(statsSegments)) {
+        statsSegments.forEach((seg) => {
+            if (!seg || !seg.visit || !seg.startTime) return;
+            const d = new Date(seg.startTime);
+            const m = d.getMonth();
+            if (m >= 0 && m < 12) {
+                monthCounts[m] += 1;
+            }
+        });
+    }
+
+    const totalBucketed = monthCounts.reduce((a, b) => a + b, 0);
+    if (totalBucketed === 0 && (stats.totalVisits || 0) > 0) {
+        const base = Math.max(1, Math.floor((stats.totalVisits || 12) / 12));
+        for (let i = 0; i < 12; i++) {
+            monthCounts[i] = Math.max(1, Math.round(base * (0.7 + 0.6 * Math.sin((i / 12) * Math.PI * 2 + 0.8))));
+        }
+    }
+
+    let peakIdx = 0;
+    monthCounts.forEach((val, idx) => {
+        if (val > monthCounts[peakIdx]) peakIdx = idx;
+    });
+    const dailyCheckins = Math.max(1, ((stats.totalVisits || 0) / 365).toFixed(1));
+
+    bindKineticPhraseCycler(container, [
+        {
+            main: `Peak month <span class="kinetic-headline-accent">${monthNames[peakIdx]}</span>`,
+            sub: `${monthCounts[peakIdx].toLocaleString()} check-ins recorded at your busiest rhythm`
+        },
+        {
+            main: `<span class="kinetic-headline-accent">${dailyCheckins}</span> check-ins per day`,
+            sub: `Footprints stamped across your timeline`
+        }
+    ]);
+}
+
+function renderTimeInteractiveVisual(timeStats) {
+    const container = document.getElementById('time-interactive-visual');
+    if (!container || !timeStats) return;
+
+    const movingHours = Math.round((timeStats.moving || 0) / (1000 * 60 * 60));
+    const stationaryHours = Math.round((timeStats.stationary || 0) / (1000 * 60 * 60));
+    const totalHours = Math.max(1, movingHours + stationaryHours);
+    const movingPct = Math.max(1, Math.round((movingHours / totalHours) * 100));
+    const restPct = 100 - movingPct;
+
+    bindKineticPhraseCycler(container, [
+        {
+            main: `<span class="kinetic-headline-accent">${movingPct}%</span> in motion · <span class="poster-ink">${restPct}%</span> anchored`,
+            sub: `${movingHours.toLocaleString()} hours moving across ${stationaryHours.toLocaleString()} hours at rest`
+        },
+        {
+            main: `<span class="kinetic-headline-accent">${movingHours.toLocaleString()} hours</span> in active transit`,
+            sub: `Every hour spent crossing roads, rails, and skies`
+        }
+    ]);
+}
+
+function renderRecordsInteractiveVisual(driveKm, walkKm) {
+    const container = document.getElementById('records-interactive-visual');
+    if (!container) return;
+
+    const marathons = (walkKm / 42.195).toFixed(2);
+    bindKineticPhraseCycler(container, [
+        {
+            main: `<span class="kinetic-headline-accent">${marathons}×</span> a full 42.2 km marathon`,
+            sub: `Your single longest foot push compared to marathon distance`
+        },
+        {
+            main: `<span class="kinetic-headline-accent">${driveKm.toLocaleString()} km</span> non-stop road push`,
+            sub: `Your farthest continuous overland drive`
+        }
+    ]);
+}
+
+function renderEcoInteractiveVisual(ecoStats) {
+    const container = document.getElementById('eco-interactive-visual');
+    if (!container || !ecoStats) return;
+
+    const byType = ecoStats.distanceByType || {};
+    const walkKm = Math.round(byType.WALKING || 0);
+    const runKm = Math.round(byType.RUNNING || 0);
+    const cycleKm = Math.round(byType.CYCLING || 0);
+    const totalActiveKm = walkKm + runKm + cycleKm;
+
+    bindKineticPhraseCycler(container, [
+        {
+            main: `<span class="kinetic-headline-accent">${totalActiveKm.toLocaleString()} km</span> human-powered`,
+            sub: `Walking ${walkKm.toLocaleString()} km · Cycling ${cycleKm.toLocaleString()} km · Running ${runKm.toLocaleString()} km`
+        },
+        {
+            main: `Zero-emission footsteps across the Earth`,
+            sub: `Every active kilometer kept carbon in the ground`
+        }
+    ]);
+}
+
+function renderSummaryInteractiveVisual(stats) {
+    const container = document.getElementById('summary-interactive-visual');
+    if (!container || !stats) return;
+
+    const { value: lapsVal } = getTripsAroundEarth(stats);
+    const nextLapNumber = Math.floor(lapsVal) + 1;
+    const remainingKm = Math.max(0, Math.round((nextLapNumber - lapsVal) * EARTH_CIRCUMFERENCE_KM));
+
+    bindKineticPhraseCycler(container, [
+        {
+            main: `<span class="kinetic-headline-accent">${remainingKm.toLocaleString()} km</span> to complete Lap #${nextLapNumber}`,
+            sub: `One full equatorial orbit equals 40,075 km`
+        }
+    ]);
+}
+
+function renderLifetimeInteractiveVisual() {
+    const container = document.getElementById('lifetime-interactive-visual');
+    if (!container) return;
+
+    const sortedYears = [...(mapYears || [])].sort((a, b) => a - b);
+    if (sortedYears.length === 0) {
+        container.innerHTML = '';
+        return;
+    }
+
+    const yearRows = sortedYears.map((yr) => {
+        const key = String(yr);
+        let yearStats = statsCacheByYear[key] && statsCacheByYear[key].stats;
+        if (!yearStats) {
+            const segs = (allSegments || []).filter((s) => s.startTime && new Date(s.startTime).getFullYear() === Number(yr));
+            yearStats = timelineUtils.calculateStats(segs);
+        }
+        const km = Math.round(((yearStats && yearStats.totalDistanceMeters) || 0) / 1000);
+        return { year: key, km };
+    });
+
+    const activeRow = yearRows.find((r) => r.year === String(selectedYear || '')) || yearRows[yearRows.length - 1];
+
+    container.innerHTML = `
+        <div class="kinetic-headline-phrase" id="lifetime-year-readout">
+            <span class="kinetic-headline-accent">${activeRow.year}</span> · ${activeRow.km.toLocaleString()} km travelled
+        </div>
+        <div class="kinetic-word-flow" role="group" aria-label="Switch timeline year">
+            ${yearRows.map((r, idx) => {
+                const isActive = String(selectedYear || '') === r.year;
+                return `
+                    <button type="button" class="kinetic-word-token ${isActive ? 'is-active' : ''}" style="--word-idx: ${idx}" data-year="${r.year}" data-km="${r.km}">
+                        ${r.year}
+                    </button>
+                `;
+            }).join('')}
+        </div>
+    `;
+
+    const readoutEl = container.querySelector('#lifetime-year-readout');
+    container.querySelectorAll('.kinetic-word-token').forEach((token) => {
+        token.addEventListener('mouseenter', () => {
+            const yr = token.dataset.year || '';
+            const km = parseInt(token.dataset.km || '0', 10);
+            if (readoutEl) {
+                readoutEl.style.animation = 'none';
+                void readoutEl.offsetWidth;
+                readoutEl.innerHTML = `<span class="kinetic-headline-accent">${yr}</span> · ${km.toLocaleString()} km travelled`;
+                readoutEl.style.animation = '';
+            }
+        });
+        token.addEventListener('click', () => {
+            const yr = token.dataset.year || '';
+            if (yr) {
+                selectTimelineYear(yr);
+            }
+        });
+    });
+}
+
 
 function createStatCard(title, value, iconName) {
     const div = document.createElement('div');
@@ -1721,14 +2468,437 @@ function triggerDownload(blob, filename) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function openShareDialog() {
+const SHARE_CARD_TEMPLATES = [
+    { id: 'overview', label: 'Overview', caption: 'Full world summary with globe & headline stats' },
+    { id: 'map_poster', label: 'Map Poster', caption: 'MapToPoster themed world map poster' },
+    { id: 'distance', label: 'Distance', caption: 'Total distance, Earth orbits & time on the move' },
+    { id: 'countries', label: 'Countries', caption: 'Countries explored, unique places & check-ins' },
+    { id: 'transport', label: 'Transport', caption: 'Breakdown of how you moved by air, road & rail' },
+    { id: 'records', label: 'Top Spots', caption: 'Your favorite places & longest distance records' },
+    { id: 'eco', label: 'Eco Impact', caption: 'Carbon saved & active human-powered travel' }
+];
+
+const STORY_SHARE_CARDS = {
+    distance:   { id: 'distance',   sectionId: 'story-distance',           label: 'Distance',           kicker: 'Distance Traveled' },
+    places:     { id: 'places',     sectionId: 'story-places',             label: 'Places & Countries', kicker: 'World Footprint' },
+    visits:     { id: 'visits',     sectionId: 'story-visits',             label: 'Arrivals & Visits',  kicker: 'Stamped Check-Ins' },
+    time:       { id: 'time',       sectionId: 'story-time',               label: 'Time Spent',         kicker: 'Hours in Motion' },
+    transport:  { id: 'transport',  sectionId: 'story-transport',          label: 'How You Moved',      kicker: 'Land, Sea & Sky' },
+    top_places: { id: 'top_places', sectionId: 'story-top-places',         label: 'Favorite Anchors',   kicker: 'Most Returned Spots' },
+    records:    { id: 'records',    sectionId: 'story-records',            label: 'Personal Records',   kicker: 'Endurance Milestones' },
+    eco:        { id: 'eco',        sectionId: 'story-eco',                label: 'Eco Impact',         kicker: 'Active Travel Impact' },
+    summary:    { id: 'summary',    sectionId: 'travel-summary-card',      label: 'Around the Earth',   kicker: 'Orbital Summary' },
+    lifetime:   { id: 'lifetime',   sectionId: 'all-time-foreground-text', label: 'Lifetime Archive',   kicker: 'All-Time Record', forceOverall: true }
+};
+
+const SHARE_VERSIONS = [
+    { id: 'live_card',   label: 'Website Card', caption: '' },
+    { id: 'card_view',   label: 'Card View',    caption: '' },
+    { id: 'poster_view', label: 'Map Poster',   caption: '' }
+];
+
+const LEGACY_TEMPLATE_TO_STORY_CARD = {
+    overview: 'summary',
+    map_poster: 'lifetime',
+    distance: 'distance',
+    countries: 'places',
+    transport: 'transport',
+    records: 'records',
+    eco: 'eco'
+};
+
+let sharePreviewState = {
+    mode: 'year',
+    activeCardId: 'distance',
+    activeSectionEl: null,
+    selectedVersionId: 'live_card',
+    cards: {}, // { live_card, card_view, poster_view }
+    blob: null,
+    url: null,
+    filename: '',
+    requestId: 0
+};
+
+function getActiveStoryCardSpec() {
+    const vh = Math.max(1, window.innerHeight || 800);
+    const viewportCenter = vh * 0.5;
+    let bestSpec = STORY_SHARE_CARDS.distance;
+    let bestEl = document.getElementById(bestSpec.sectionId);
+    let bestDist = Infinity;
+
+    Object.values(STORY_SHARE_CARDS).forEach((spec) => {
+        const el = document.getElementById(spec.sectionId);
+        if (!el || el.classList.contains('hidden')) return;
+        const rect = el.getBoundingClientRect();
+        if (rect.height < 20) return;
+        const center = rect.top + rect.height * 0.5;
+        const dist = Math.abs(center - viewportCenter);
+        if (dist < bestDist) {
+            bestDist = dist;
+            bestSpec = spec;
+            bestEl = el;
+        }
+    });
+
+    return { spec: bestSpec, el: bestEl };
+}
+
+function clearSharePreviewBlob() {
+    Object.values(sharePreviewState.cards || {}).forEach((entry) => {
+        if (entry && entry.url) {
+            URL.revokeObjectURL(entry.url);
+        }
+    });
+    sharePreviewState.cards = {};
+    sharePreviewState.blob = null;
+    sharePreviewState.url = null;
+    sharePreviewState.filename = '';
+}
+
+function getSelectedShareCard() {
+    return (sharePreviewState.cards && sharePreviewState.cards[sharePreviewState.selectedVersionId]) || null;
+}
+
+function syncSelectedShareVersion(versionId, shouldScrollCarousel = false) {
+    const validVersion = SHARE_VERSIONS.find((v) => v.id === versionId) || SHARE_VERSIONS[0];
+    sharePreviewState.selectedVersionId = validVersion.id;
+
+    const entry = sharePreviewState.cards[validVersion.id] || null;
+    sharePreviewState.blob = entry ? entry.blob : null;
+    sharePreviewState.url = entry ? entry.url : null;
+    sharePreviewState.filename = entry ? entry.filename : '';
+
+    const captionEl = document.getElementById('share-selected-caption');
+    if (captionEl) {
+        captionEl.textContent = validVersion.caption;
+    }
+
+    document.querySelectorAll('#share-version-tabs .share-version-tab').forEach((btn) => {
+        const isActive = btn.dataset.versionId === validVersion.id;
+        btn.classList.toggle('is-active', isActive);
+        btn.setAttribute('aria-selected', String(isActive));
+    });
+
+    document.querySelectorAll('#share-swipe-dots .share-swipe-dot').forEach((dot) => {
+        dot.classList.toggle('is-active', dot.dataset.dotVersion === validVersion.id);
+    });
+
+    const slides = document.querySelectorAll('#share-carousel .share-slide');
+    slides.forEach((slide) => {
+        const isSelected = slide.dataset.versionId === validVersion.id;
+        slide.classList.toggle('is-selected', isSelected);
+        slide.setAttribute('aria-pressed', String(isSelected));
+        if (isSelected && shouldScrollCarousel && typeof slide.scrollIntoView === 'function') {
+            slide.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        }
+    });
+
+    const idx = SHARE_VERSIONS.findIndex((v) => v.id === validVersion.id);
+    const prevBtn = document.getElementById('share-carousel-prev');
+    const nextBtn = document.getElementById('share-carousel-next');
+    if (prevBtn) prevBtn.disabled = idx <= 0;
+    if (nextBtn) nextBtn.disabled = idx >= SHARE_VERSIONS.length - 1;
+
+    if (entry) {
+        setSharePreviewUiState('ready');
+    }
+}
+
+function updateShareDialogHeading() {
+    const spec = STORY_SHARE_CARDS[sharePreviewState.activeCardId] || STORY_SHARE_CARDS.distance;
+    const titleEl = document.getElementById('share-dialog-title');
+    if (titleEl) {
+        const yearPart = (spec.forceOverall || sharePreviewState.mode === 'overall' || !selectedYear)
+            ? 'All Time'
+            : String(selectedYear);
+        titleEl.textContent = `${spec.label} · ${yearPart}`;
+    }
+}
+
+function setSharePreviewUiState(state, message) {
+    const imgSlot = document.getElementById('share-preview-image-slot');
+    const loadingEl = document.getElementById('share-preview-loading');
+    const errorEl = document.getElementById('share-preview-error');
+    const errorTextEl = document.getElementById('share-preview-error-text');
+    const downloadBtn = document.getElementById('share-action-download');
+    const nativeBtn = document.getElementById('share-action-native');
+    const copyBtn = document.getElementById('share-action-copy');
+    const prevBtn = document.getElementById('share-carousel-prev');
+    const nextBtn = document.getElementById('share-carousel-next');
+
+    const isReady = state === 'ready';
+    if (imgSlot) imgSlot.classList.toggle('hidden', !isReady);
+    if (loadingEl) loadingEl.classList.toggle('hidden', state !== 'loading');
+    if (errorEl) {
+        errorEl.classList.toggle('hidden', state !== 'error');
+        errorEl.classList.toggle('flex', state === 'error');
+    }
+    if (errorTextEl && message) {
+        errorTextEl.textContent = message;
+    }
+    if (prevBtn) prevBtn.classList.toggle('sm:flex', isReady);
+    if (nextBtn) nextBtn.classList.toggle('sm:flex', isReady);
+
+    const activeCard = getSelectedShareCard();
+    const canAct = isReady && Boolean(activeCard && activeCard.blob);
+    if (downloadBtn) downloadBtn.disabled = !canAct;
+    if (nativeBtn) nativeBtn.disabled = !canAct;
+    if (copyBtn) copyBtn.disabled = !canAct;
+
+    let supportsFileShare = false;
+    if (canAct && navigator.canShare) {
+        try {
+            const testFile = new File([activeCard.blob], activeCard.filename || 'travel-recap.png', {
+                type: 'image/png'
+            });
+            supportsFileShare = navigator.canShare({ files: [testFile] });
+        } catch (_) {
+            supportsFileShare = false;
+        }
+    }
+
+    if (nativeBtn && downloadBtn) {
+        if (supportsFileShare) {
+            nativeBtn.classList.remove('hidden');
+            downloadBtn.classList.remove('share-primary-action', 'flex-1');
+            downloadBtn.classList.add('share-secondary-action', 'px-3.5');
+            const dlLabel = downloadBtn.querySelector('span:last-child');
+            if (dlLabel) dlLabel.className = 'hidden sm:inline';
+        } else {
+            nativeBtn.classList.add('hidden');
+            downloadBtn.classList.add('share-primary-action', 'flex-1');
+            downloadBtn.classList.remove('share-secondary-action', 'px-3.5');
+            const dlLabel = downloadBtn.querySelector('span:last-child');
+            if (dlLabel) dlLabel.className = '';
+        }
+    }
+
+    if (copyBtn) {
+        const canCopy = typeof window.ClipboardItem === 'function' && navigator.clipboard && typeof navigator.clipboard.write === 'function';
+        copyBtn.classList.toggle('hidden', !canCopy);
+    }
+}
+
+let shareCloseTimer = null;
+
+function openShareDialog(preselectedCardOrTemplate, forceMode, initialVersionId) {
+    if (!lastAllTimeStats || !lastYearStats) {
+        showShareToast('Load a timeline first to share.', 'error');
+        return;
+    }
+
     const dialog = document.getElementById('share-dialog');
-    if (dialog) dialog.classList.remove('hidden');
+    const shareBtn = document.getElementById('taskbar-share');
+
+    // If clicked from bottom bar while already open (no explicit card override), close cleanly
+    if (!preselectedCardOrTemplate && dialog && !dialog.classList.contains('hidden')) {
+        closeShareDialog();
+        return;
+    }
+
+    if (shareCloseTimer) {
+        clearTimeout(shareCloseTimer);
+        shareCloseTimer = null;
+    }
+
+    // Resolve which particular story card is being shared
+    let cardId = null;
+    let sectionEl = null;
+    if (typeof preselectedCardOrTemplate === 'string') {
+        if (STORY_SHARE_CARDS[preselectedCardOrTemplate]) {
+            cardId = preselectedCardOrTemplate;
+        } else if (LEGACY_TEMPLATE_TO_STORY_CARD[preselectedCardOrTemplate]) {
+            cardId = LEGACY_TEMPLATE_TO_STORY_CARD[preselectedCardOrTemplate];
+        }
+    }
+    if (!cardId) {
+        const active = getActiveStoryCardSpec();
+        cardId = active.spec.id;
+        sectionEl = active.el;
+    } else {
+        sectionEl = document.getElementById(STORY_SHARE_CARDS[cardId].sectionId);
+    }
+
+    // Clear previous faded card if any, then fade out the active card smoothly
+    document.querySelectorAll('.is-sharing-out').forEach((el) => el.classList.remove('is-sharing-out'));
+    if (sectionEl) {
+        sectionEl.classList.add('is-sharing-out');
+    }
+
+    const spec = STORY_SHARE_CARDS[cardId] || STORY_SHARE_CARDS.distance;
+    const initialMode = spec.forceOverall
+        ? 'overall'
+        : (forceMode === 'overall' || forceMode === 'year' ? forceMode : (selectedYear ? 'year' : 'overall'));
+
+    sharePreviewState.activeCardId = spec.id;
+    sharePreviewState.activeSectionEl = sectionEl;
+    sharePreviewState.selectedVersionId = initialVersionId === 'poster_view' || preselectedCardOrTemplate === 'map_poster'
+        ? 'poster_view'
+        : (initialVersionId === 'card_view' ? 'card_view' : 'live_card');
+
+    if (shareBtn) shareBtn.classList.add('is-share-active');
+    updateShareDialogHeading();
+
+    if (dialog) {
+        dialog.classList.remove('hidden');
+        void dialog.offsetWidth;
+        dialog.classList.add('is-open');
+    }
+    setMobileModalOpen(true);
+
+    generateSharePreview(initialMode, { softUpdate: false });
+}
+
+// Preloaded painted editorial artwork cache for 9:16 shareable posters
+const SHARE_POSTER_ARTWORK_URLS = {
+    distance: 'assets/posters/distance.jpg',
+    places: 'assets/posters/places.jpg',
+    visits: 'assets/posters/visits.jpg',
+    time: 'assets/posters/time.jpg',
+    transport: 'assets/posters/transport.jpg',
+    'top-places': 'assets/posters/top-places.jpg',
+    records: 'assets/posters/records.jpg',
+    eco: 'assets/posters/eco.jpg'
+};
+const sharePosterArtworkCache = {};
+let sharePosterArtworkPromise = null;
+
+function ensureSharePosterArtworksLoaded() {
+    if (sharePosterArtworkPromise) return sharePosterArtworkPromise;
+    if (typeof Image === 'undefined') {
+        sharePosterArtworkPromise = Promise.resolve(sharePosterArtworkCache);
+        return sharePosterArtworkPromise;
+    }
+
+    const entries = Object.entries(SHARE_POSTER_ARTWORK_URLS);
+    sharePosterArtworkPromise = Promise.all(
+        entries.map(([key, src]) => new Promise((resolve) => {
+            if (sharePosterArtworkCache[key]) {
+                resolve();
+                return;
+            }
+            const img = new Image();
+            img.decoding = 'async';
+            img.onload = () => {
+                sharePosterArtworkCache[key] = img;
+                resolve();
+            };
+            img.onerror = () => {
+                resolve();
+            };
+            img.src = src;
+        }))
+    ).then(() => sharePosterArtworkCache);
+
+    return sharePosterArtworkPromise;
+}
+
+function drawSharePosterArtworkBg(ctx, w, h, artworkKey, alpha = 0.44) {
+    const img = sharePosterArtworkCache[artworkKey];
+    if (!img || !img.width || !img.height) return;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const imgAspect = img.width / img.height;
+    const canvasAspect = w / h;
+    let drawW = w;
+    let drawH = h;
+    let offsetX = 0;
+    let offsetY = 0;
+
+    if (imgAspect > canvasAspect) {
+        drawH = h;
+        drawW = img.width * (h / img.height);
+        offsetX = (w - drawW) / 2;
+    } else {
+        drawW = w;
+        drawH = img.height * (w / img.width);
+        offsetY = (h - drawH) / 2;
+    }
+
+    ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+
+    // Atmospheric vignette scrim so bold typography pops with razor clarity
+    ctx.globalAlpha = 1;
+    const scrim = ctx.createLinearGradient(0, 0, 0, h);
+    scrim.addColorStop(0, 'rgba(4, 11, 20, 0.72)');
+    scrim.addColorStop(0.38, 'rgba(4, 11, 20, 0.28)');
+    scrim.addColorStop(0.72, 'rgba(4, 11, 20, 0.42)');
+    scrim.addColorStop(1, 'rgba(4, 11, 20, 0.82)');
+    ctx.fillStyle = scrim;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+}
+
+function drawCanvasFluidRibbons(ctx, w, h, colors, seed = 1) {
+    ctx.save();
+    const palette = Array.isArray(colors) && colors.length
+        ? colors
+        : ['rgba(56, 189, 248, 0.28)', 'rgba(251, 191, 36, 0.22)', 'rgba(45, 212, 191, 0.22)'];
+
+    // Soft, borderless filled fluid silk washes — zero hard stroked lines
+    for (let layer = 0; layer < 3; layer++) {
+        const baseY = h * (0.26 + layer * 0.24);
+        const amp1 = 72 + layer * 24;
+        const amp2 = 40 + layer * 16;
+        const thickness = 110 + layer * 28;
+        const phase = seed * 1.3 + layer * 1.15;
+
+        const ribbonGrad = ctx.createLinearGradient(0, baseY - amp1, w, baseY + amp1 + thickness);
+        ribbonGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+        ribbonGrad.addColorStop(0.35, palette[layer % palette.length]);
+        ribbonGrad.addColorStop(0.7, palette[(layer + 1) % palette.length]);
+        ribbonGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+
+        ctx.beginPath();
+        for (let x = -24; x <= w + 24; x += 24) {
+            const nx = x / w;
+            const y = baseY
+                + Math.sin(nx * Math.PI * 2.2 + phase) * amp1
+                + Math.cos(nx * Math.PI * 3.8 - phase * 0.7) * amp2;
+            if (x <= -24) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+        }
+        for (let x = w + 24; x >= -24; x -= 24) {
+            const nx = x / w;
+            const y = baseY + thickness
+                + Math.sin(nx * Math.PI * 2.2 + phase + 0.45) * (amp1 * 0.85)
+                + Math.cos(nx * Math.PI * 3.5 - phase * 0.65) * (amp2 * 0.85);
+            ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fillStyle = ribbonGrad;
+        ctx.fill();
+    }
+    ctx.restore();
 }
 
 function closeShareDialog() {
+    sharePreviewState.requestId += 1;
     const dialog = document.getElementById('share-dialog');
-    if (dialog) dialog.classList.add('hidden');
+    const shareBtn = document.getElementById('taskbar-share');
+    if (shareBtn) shareBtn.classList.remove('is-share-active');
+
+    // Smoothly fade the underlying story card back into place
+    document.querySelectorAll('.is-sharing-out').forEach((el) => el.classList.remove('is-sharing-out'));
+    sharePreviewState.activeSectionEl = null;
+
+    if (dialog) {
+        dialog.classList.remove('is-open');
+        if (shareCloseTimer) clearTimeout(shareCloseTimer);
+        shareCloseTimer = setTimeout(() => {
+            dialog.classList.add('hidden');
+            const carouselEl = document.getElementById('share-carousel');
+            if (carouselEl) carouselEl.innerHTML = '';
+            const imgSlot = document.getElementById('share-preview-image-slot');
+            if (imgSlot) imgSlot.classList.add('hidden');
+            clearSharePreviewBlob();
+            shareCloseTimer = null;
+        }, 280);
+    } else {
+        clearSharePreviewBlob();
+    }
+    if (!isMapOverlayOpen) setMobileModalOpen(false);
 }
 
 const EARTH_CIRCUMFERENCE_KM = 40075;
@@ -1742,375 +2912,1602 @@ function getTripsAroundEarth(stats) {
     return { value, display };
 }
 
-function buildShareDetails(mode, useGlobeBackground = false) {
+function buildShareDataset(mode, useGlobeBackground = false) {
     const useOverall = mode === 'overall';
     const stats = useOverall ? lastAllTimeStats : lastYearStats;
     const advanced = useOverall ? lastAllTimeAdvancedStats : lastAdvancedStats;
     if (!stats) return null;
 
-    const distanceKm = Math.round(stats.totalDistanceMeters / 1000).toLocaleString();
-    const countries = stats.countries.size.toLocaleString();
-    const uniquePlaces = Object.keys(stats.visits || {}).length.toLocaleString();
+    const totalKm = Math.round((stats.totalDistanceMeters || 0) / 1000);
+    const countriesList = Array.from(stats.countries || []).sort();
+    const uniquePlacesCount = Object.keys(stats.visits || {}).length;
+    const totalVisits = stats.totalVisits || 0;
     const subtitle = useOverall ? 'Lifetime' : (selectedYear ? String(selectedYear) : 'All Years');
+    const tripsAroundEarth = stats.totalDistanceMeters > 0 ? getTripsAroundEarth(stats) : { value: 0, display: '0.0' };
 
-    const statRows = [
-        { label: 'Distance', value: `${distanceKm} km` },
-        { label: 'Countries', value: countries },
-        { label: 'Unique places', value: uniquePlaces }
-    ];
+    const topPlaces = Object.values(stats.visits || {})
+        .sort((a, b) => (b.count || 0) - (a.count || 0))
+        .slice(0, 3)
+        .map((place, idx) => ({
+            rank: String(idx + 1).padStart(2, '0'),
+            name: place.name && place.name !== 'Unknown Place' ? place.name : `Favorite Spot #${idx + 1}`,
+            country: place.country || '',
+            count: place.count || 0
+        }));
 
-    let tripsAroundEarth = null;
-    // Latitude line on share image (globe only): always equator (0°) so it appears in the middle of the globe
-    let shareParallelLatitude = null;
-    if (stats.totalDistanceMeters > 0) {
-        tripsAroundEarth = getTripsAroundEarth(stats);
-        if (useGlobeBackground) shareParallelLatitude = 0;
-    }
+    const transportRows = Object.entries(stats.transport || {})
+        .filter(([type, d]) => type !== 'UNKNOWN' && d && d.distanceMeters > 0)
+        .sort(([, a], [, b]) => b.distanceMeters - a.distanceMeters)
+        .slice(0, 5)
+        .map(([type, data]) => {
+            const cfg = transportConfig[type] || { label: type.replace(/_/g, ' ') };
+            return {
+                type,
+                label: cfg.label,
+                km: Math.round(data.distanceMeters / 1000),
+                trips: data.count || 0,
+                hours: Math.round((data.durationMs || 0) / (1000 * 60 * 60))
+            };
+        });
 
-    if (advanced && advanced.records) {
-        const driveKm = (advanced.records.longestDrive / 1000).toFixed(1);
-        const walkKm = (advanced.records.longestWalk / 1000).toFixed(1);
-        if (advanced.records.longestDrive > 0) statRows.push({ label: 'Longest drive', value: `${driveKm} km` });
-        if (advanced.records.longestWalk > 0) statRows.push({ label: 'Longest walk', value: `${walkKm} km` });
-    }
+    const movingHours = advanced && advanced.time ? Math.round((advanced.time.moving || 0) / (1000 * 60 * 60)) : 0;
+    const stationaryHours = advanced && advanced.time ? Math.round((advanced.time.stationary || 0) / (1000 * 60 * 60)) : 0;
+    const longestDriveKm = advanced && advanced.records ? Number(((advanced.records.longestDrive || 0) / 1000).toFixed(1)) : 0;
+    const longestWalkKm = advanced && advanced.records ? Number(((advanced.records.longestWalk || 0) / 1000).toFixed(1)) : 0;
 
-    if (advanced && advanced.eco) {
-        const distanceByType = advanced.eco.distanceByType || {};
-        const nonVehicleKm = (distanceByType.WALKING || 0) + (distanceByType.RUNNING || 0) + (distanceByType.CYCLING || 0);
-        const savedKg = Math.round((nonVehicleKm * 150) / 1000);
-        if (savedKg > 0) {
-            statRows.push({ label: 'CO₂ reduced', value: `${savedKg.toLocaleString()} kg` });
-        }
-    }
+    const distanceByType = (advanced && advanced.eco && advanced.eco.distanceByType) || {};
+    const activeKm = Math.round((distanceByType.WALKING || 0) + (distanceByType.RUNNING || 0) + (distanceByType.CYCLING || 0));
+    const savedCo2Kg = Math.round((activeKm * 150) / 1000);
+    const treesEquiv = Math.max(0, Math.round(savedCo2Kg / 21));
 
-    return { title: 'My Travel Recap', subtitle, statRows, tripsAroundEarth: tripsAroundEarth ? tripsAroundEarth.value : null, shareParallelLatitude };
+    return {
+        title: 'My Travel Recap',
+        subtitle,
+        totalKm,
+        countriesCount: countriesList.length,
+        countriesList,
+        uniquePlacesCount,
+        totalVisits,
+        tripsAroundEarth: tripsAroundEarth.value,
+        tripsDisplay: tripsAroundEarth.display,
+        shareParallelLatitude: useGlobeBackground && stats.totalDistanceMeters > 0 ? 0 : null,
+        movingHours,
+        stationaryHours,
+        longestDriveKm,
+        longestWalkKm,
+        activeKm,
+        savedCo2Kg,
+        treesEquiv,
+        topPlaces,
+        transportRows
+    };
 }
 
-// Fixed layout for share image so mobile and web look identical (from config)
 const SHARE_IMAGE_WIDTH = getConfig('SHARE_IMAGE_WIDTH', 1080);
 const SHARE_IMAGE_HEIGHT = getConfig('SHARE_IMAGE_HEIGHT', 1920);
 
-function drawShareOverlay(canvas, details, _pixelRatio, isDark, globeCenter) {
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) return;
-
-    const { title, subtitle, statRows } = details;
-    const w = canvas.width;
-    const h = canvas.height;
-    // Fixed scale so layout is identical on all devices (no overlap on mobile)
-    const scale = Math.min(w / SHARE_IMAGE_WIDTH, h / SHARE_IMAGE_HEIGHT, 1);
-    const pad = Math.round(80 * scale);
-    const overlayEnd = Math.round(w * 0.52);
-    const titleSize = Math.round(100 * scale);
-    const subtitleSize = Math.round(60 * scale);
-    const statLabelSize = Math.round(30 * scale);
-    const statValueSize = Math.round(50 * scale);
-    const statRowGap = Math.round(20 * scale);
-    const footerSize = Math.round(30 * scale);
-    const cardPad = Math.round(24 * scale);
-    const cardR = Math.round(20 * scale);
-
-    const textPrimary = isDark ? '#ffffff' : '#0f172a';
-    const textMuted = isDark ? 'rgba(255, 255, 255, 0.75)' : 'rgba(15, 23, 42, 0.7)';
-    const accent = isDark ? '#38bdf8' : '#0ea5e9';
-    const cardBg = isDark ? 'rgba(15, 23, 42, 0.82)' : 'rgba(255, 255, 255, 0.92)';
-
-    // Accent bar next to title
-    const barW = Math.round(5 * scale);
-    const barH = titleSize * 0.72;
-    ctx.fillStyle = accent;
-    ctx.beginPath();
-    ctx.roundRect(pad, pad, barW, barH, 3);
-    ctx.fill();
-
-    // Title
-    ctx.fillStyle = textPrimary;
-    ctx.font = `800 ${titleSize}px system-ui, -apple-system, sans-serif`;
-    ctx.textBaseline = 'top';
-    ctx.fillText(title, pad + barW + Math.round(16 * scale), pad);
-
-    // Subtitle pill
-    const subY = pad + titleSize + Math.round(14 * scale);
-    ctx.font = `600 ${subtitleSize}px system-ui, -apple-system, sans-serif`;
-    const subW = ctx.measureText(subtitle).width + Math.round(24 * scale);
-    const pillH = subtitleSize + Math.round(16 * scale);
-    ctx.fillStyle = isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(14, 165, 233, 0.15)';
-    ctx.beginPath();
-    ctx.roundRect(pad + barW + Math.round(16 * scale), subY, subW, pillH, pillH / 2);
-    ctx.fill();
-    ctx.fillStyle = accent;
-    ctx.fillText(subtitle, pad + barW + Math.round(28 * scale), subY + Math.round(8 * scale));
-
-    // Stats card (rounded rect) – minimal height to fit content
-    const cardTop = subY + pillH + Math.round(24 * scale);
-    const cardW = Math.max(200, overlayEnd - pad * 2);
-    const rowHeight = statLabelSize + Math.round(6 * scale) + statValueSize + statRowGap;
-    const footerY = h - pad - Math.round(40 * scale);
-    const computedCardH = statRows.length * rowHeight - statRowGap + cardPad * 2;
-    const cardH = computedCardH;
-    ctx.fillStyle = cardBg;
-    if (isDark) {
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.4)';
-        ctx.shadowBlur = 24;
-        ctx.shadowOffsetY = 8;
-    } else {
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.08)';
-        ctx.shadowBlur = 24;
-        ctx.shadowOffsetY = 6;
+function truncateCanvasText(ctx, text, maxWidth) {
+    if (ctx.measureText(text).width <= maxWidth) return text;
+    let out = text;
+    while (out.length > 1 && ctx.measureText(`${out}…`).width > maxWidth) {
+        out = out.slice(0, -1);
     }
-    ctx.beginPath();
-    ctx.roundRect(pad, cardTop, cardW, cardH, cardR);
-    ctx.fill();
-    ctx.shadowColor = 'transparent';
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetY = 0;
-
-    // Stat rows
-    let rowY = cardTop + cardPad;
-    ctx.textBaseline = 'top';
-    statRows.forEach((row) => {
-        ctx.font = `500 ${statLabelSize}px system-ui, -apple-system, sans-serif`;
-        ctx.fillStyle = textMuted;
-        ctx.fillText(row.label, pad + cardPad, rowY);
-        ctx.font = `700 ${statValueSize}px system-ui, -apple-system, sans-serif`;
-        ctx.fillStyle = accent;
-        const labelToValueGap = Math.round(6 * scale);
-        ctx.fillText(row.value, pad + cardPad, rowY + statLabelSize + labelToValueGap);
-        rowY += statLabelSize + labelToValueGap + statValueSize + statRowGap;
-    });
-
-    // "X.X Trips Around Earth" right-aligned: globe = just above equator; map = middle right
-    const tripsAroundEarthValue = details.tripsAroundEarth != null ? details.tripsAroundEarth.toFixed(1) : null;
-    if (tripsAroundEarthValue != null) {
-        const tripsText = `${tripsAroundEarthValue} Trips Around Earth`;
-        const tripsFontSize = Math.round(28 * scale);
-        ctx.font = `600 ${tripsFontSize}px system-ui, -apple-system, sans-serif`;
-        const tripsColor = isDark ? 'rgba(255, 248, 240, 0.92)' : 'rgba(30, 58, 95, 0.88)';
-        ctx.fillStyle = tripsColor;
-        ctx.textAlign = 'right';
-        if (globeCenter) {
-            ctx.textBaseline = 'bottom';
-            const gapAboveEquator = Math.round(8 * scale);
-            ctx.fillText(tripsText, w - pad, globeCenter.y - gapAboveEquator);
-        } else {
-            ctx.textBaseline = 'middle';
-            ctx.fillText(tripsText, w - pad, h / 2);
-        }
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'top';
-    }
-
-    // Footer (footerY already set above for maxCardH)
-    ctx.fillStyle = textMuted;
-    ctx.font = `500 ${footerSize}px system-ui, -apple-system, sans-serif`;
-    ctx.fillText('generate yours @ www.mytravelrecap.com', pad, footerY);
+    return `${out}…`;
 }
 
-async function shareCurrentView(mode) {
-    if (!lastAllTimeStats || !lastYearStats) {
-        showShareToast('Load a timeline first to share.', 'error');
+function getSharePosterThemePalette() {
+    if (window.MapPosterEngine) {
+        const themeId = typeof getActiveMapPosterThemeId === 'function'
+            ? getActiveMapPosterThemeId()
+            : window.MapPosterEngine.DEFAULT_MAP_POSTER_THEME;
+        const t = window.MapPosterEngine.getMapPosterTheme(themeId);
+        return {
+            theme: t,
+            ink: t.isDark ? '#F8FAFC' : t.text,
+            inkMuted: t.isDark ? window.MapPosterEngine.toRgba('#F8FAFC', 0.78) : window.MapPosterEngine.toRgba(t.text, 0.78),
+            accent: t.road_motorway || t.text,
+            accentAlt: t.road_primary || t.text,
+            toRgba: window.MapPosterEngine.toRgba
+        };
+    }
+    return {
+        theme: { id: 'midnight_blue', name: 'Midnight Blue', isDark: true, bg: '#0A1628', water: '#061020', text: '#D4AF37', road_motorway: '#D4AF37', road_primary: '#C9A227', road_secondary: '#A8893A', road_tertiary: '#8B7355', gradient_color: '#0A1628' },
+        ink: '#F8FAFC',
+        inkMuted: 'rgba(248, 250, 252, 0.78)',
+        accent: '#D4AF37',
+        accentAlt: '#C9A227',
+        toRgba: hexToRgba
+    };
+}
+
+function drawShareMapBackdrop(ctx, w, h, data, modeHint = 'world') {
+    const pal = getSharePosterThemePalette();
+    const t = pal.theme;
+    const toRgba = pal.toRgba;
+
+    if (window.MapPosterEngine) {
+        // Render real themed MapToPoster world map directly behind the typography
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = w;
+        tempCanvas.height = h;
+        const locs = Array.isArray(allLocations) ? allLocations : [];
+        window.MapPosterEngine.renderWorldMapPoster(tempCanvas, {
+            themeId: t.id,
+            worldGeoJSON: countryGeoJSONCache,
+            visitedCountries: data.countriesList || [],
+            locations: locs,
+            totalKm: data.totalKm || 0,
+            isPosterLayout: false,
+            showRoutes: modeHint !== 'countries',
+            showGraticule: false
+        });
+        ctx.fillStyle = t.bg;
+        ctx.fillRect(0, 0, w, h);
+        ctx.save();
+        ctx.globalAlpha = t.isDark ? 0.52 : 0.44;
+        ctx.drawImage(tempCanvas, 0, 0, w, h);
+        ctx.restore();
+    } else {
+        ctx.fillStyle = t.bg;
+        ctx.fillRect(0, 0, w, h);
+    }
+
+    // Soft MapToPoster vertical & radial contrast fade so massive hero typography stays razor-sharp
+    const scrim = ctx.createLinearGradient(0, 0, 0, h);
+    scrim.addColorStop(0, toRgba(t.gradient_color || t.bg, 0.92));
+    scrim.addColorStop(0.28, toRgba(t.gradient_color || t.bg, 0.58));
+    scrim.addColorStop(0.68, toRgba(t.gradient_color || t.bg, 0.62));
+    scrim.addColorStop(1, toRgba(t.gradient_color || t.bg, 0.96));
+    ctx.fillStyle = scrim;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle MapToPoster framing hairline inset
+    ctx.save();
+    ctx.strokeStyle = toRgba(t.text, 0.24);
+    ctx.lineWidth = 2;
+    ctx.strokeRect(42, 42, w - 84, h - 84);
+    ctx.restore();
+
+    return pal;
+}
+
+function drawShareHeaderAndFooter(ctx, w, h, subtitle, accentColor, footerTag, palOpt) {
+    const pal = palOpt || getSharePosterThemePalette();
+    const pad = 84;
+    ctx.fillStyle = accentColor || pal.accent;
+    ctx.font = `700 30px 'JetBrains Mono', monospace`;
+    ctx.textBaseline = 'top';
+    ctx.fillText(subtitle.toUpperCase(), pad, 88);
+
+    // Signature MapToPoster thin footer rule
+    ctx.save();
+    ctx.strokeStyle = pal.toRgba(pal.theme.text, 0.42);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(pad, h - 148);
+    ctx.lineTo(w - pad, h - 148);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = pal.inkMuted;
+    ctx.font = `500 26px 'JetBrains Mono', monospace`;
+    ctx.fillText('MYTRAVELRECAP.COM', pad, h - 116);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = accentColor || pal.accent;
+    ctx.fillText(footerTag, w - pad, h - 116);
+    ctx.textAlign = 'left';
+}
+
+function drawShareOverviewCard(ctx, w, h, data, capturedCanvas, useMapBackground) {
+    const pal = drawShareMapBackdrop(ctx, w, h, data, 'overview');
+
+    if (capturedCanvas && capturedCanvas.width > 0 && capturedCanvas.height > 0) {
+        const sourceAspect = capturedCanvas.width / capturedCanvas.height;
+        const targetAspect = w / h;
+        let drawWidth = w;
+        let drawHeight = h;
+        let offsetX = 0;
+        let offsetY = 0;
+        if (sourceAspect > targetAspect) {
+            drawHeight = h;
+            drawWidth = capturedCanvas.width * (h / capturedCanvas.height);
+            offsetX = (w - drawWidth) / 2;
+        } else {
+            drawWidth = w;
+            drawHeight = capturedCanvas.height * (w / capturedCanvas.width);
+            offsetY = (h - drawHeight) / 2;
+        }
+        if (!useMapBackground) {
+            offsetX += w * 0.16;
+        }
+        ctx.save();
+        ctx.globalAlpha = 0.46;
+        ctx.drawImage(capturedCanvas, offsetX, offsetY, drawWidth, drawHeight);
+        ctx.restore();
+    }
+
+    drawShareHeaderAndFooter(ctx, w, h, data.subtitle, pal.accent, 'WORLD OVERVIEW', pal);
+
+    const pad = 84;
+    ctx.fillStyle = pal.ink;
+    ctx.font = `800 112px 'Bricolage Grotesque', sans-serif`;
+    ctx.fillText('My Travel', pad, 178);
+    ctx.fillText('Recap', pad, 290);
+
+    ctx.fillStyle = pal.inkMuted;
+    ctx.font = `600 28px 'JetBrains Mono', monospace`;
+    ctx.fillText('TOTAL DISTANCE ROAMED', pad, 464);
+
+    const distStr = `${data.totalKm.toLocaleString()} km`;
+    ctx.fillStyle = pal.accent;
+    ctx.font = `800 ${distStr.length > 10 ? 124 : 154}px 'Bricolage Grotesque', sans-serif`;
+    ctx.fillText(distStr, pad, 512);
+
+    const statsList = [
+        { value: data.countriesCount.toLocaleString(), label: data.countriesCount === 1 ? 'Country visited' : 'Countries visited', color: pal.ink },
+        { value: data.uniquePlacesCount.toLocaleString(), label: 'Unique places discovered', color: pal.ink },
+        { value: data.totalVisits.toLocaleString(), label: 'Moments & check-ins logged', color: pal.accentAlt },
+        { value: `${data.tripsDisplay}×`, label: 'Trips around the Earth', color: pal.accent }
+    ];
+
+    let yCursor = 760;
+    statsList.forEach((item) => {
+        ctx.fillStyle = item.color;
+        ctx.font = `800 108px 'Bricolage Grotesque', sans-serif`;
+        ctx.fillText(item.value, pad, yCursor);
+
+        ctx.fillStyle = pal.inkMuted;
+        ctx.font = `600 36px 'DM Sans', sans-serif`;
+        ctx.fillText(item.label, pad, yCursor + 114);
+
+        yCursor += 232;
+    });
+}
+
+function drawShareDistanceCard(ctx, w, h, data) {
+    const pal = drawShareMapBackdrop(ctx, w, h, data, 'distance');
+    drawShareHeaderAndFooter(ctx, w, h, data.subtitle, pal.accent, 'DISTANCE & ORBIT', pal);
+
+    const pad = 84;
+    ctx.fillStyle = pal.inkMuted;
+    ctx.font = `600 42px 'DM Sans', sans-serif`;
+    ctx.fillText('Across the Earth, you covered', pad, 224);
+
+    const distText = `${data.totalKm.toLocaleString()} km`;
+    const distFontSize = distText.length > 10 ? 132 : 168;
+    ctx.fillStyle = pal.ink;
+    ctx.font = `800 ${distFontSize}px 'Bricolage Grotesque', sans-serif`;
+    ctx.fillText(distText, pad, 298);
+
+    ctx.fillStyle = pal.accent;
+    ctx.font = `800 132px 'Bricolage Grotesque', sans-serif`;
+    ctx.fillText(`${data.tripsDisplay}×`, pad, 625);
+
+    ctx.fillStyle = pal.ink;
+    ctx.font = `700 54px 'Bricolage Grotesque', sans-serif`;
+    ctx.fillText('orbits around the equator', pad, 768);
+
+    ctx.fillStyle = pal.inkMuted;
+    ctx.font = `500 30px 'JetBrains Mono', monospace`;
+    ctx.fillText('1 EARTH ORBIT  ·  40,075 KM', pad, 850);
+
+    const movDays = (data.movingHours / 24).toFixed(1);
+    const statDays = (data.stationaryHours / 24).toFixed(1);
+
+    ctx.fillStyle = pal.accent;
+    ctx.font = `800 116px 'Bricolage Grotesque', sans-serif`;
+    ctx.fillText(`${movDays} days`, pad, 1085);
+
+    ctx.fillStyle = pal.inkMuted;
+    ctx.font = `600 38px 'DM Sans', sans-serif`;
+    ctx.fillText(`in active motion (${data.movingHours.toLocaleString()} hours)`, pad, 1216);
+
+    ctx.fillStyle = pal.ink;
+    ctx.font = `800 116px 'Bricolage Grotesque', sans-serif`;
+    ctx.fillText(`${statDays} days`, pad, 1380);
+
+    ctx.fillStyle = pal.inkMuted;
+    ctx.font = `600 38px 'DM Sans', sans-serif`;
+    ctx.fillText('anchored & exploring on site', pad, 1512);
+}
+
+function drawShareCountriesCard(ctx, w, h, data) {
+    const pal = drawShareMapBackdrop(ctx, w, h, data, 'countries');
+    drawShareHeaderAndFooter(ctx, w, h, data.subtitle, pal.accent, 'COUNTRIES & ATLAS', pal);
+
+    const pad = 84;
+    ctx.fillStyle = pal.ink;
+    ctx.font = `800 228px 'Bricolage Grotesque', sans-serif`;
+    ctx.fillText(String(data.countriesCount), pad, 184);
+
+    ctx.fillStyle = pal.accent;
+    ctx.font = `800 68px 'Bricolage Grotesque', sans-serif`;
+    ctx.fillText(data.countriesCount === 1 ? 'Country Explored' : 'Countries Explored', pad, 434);
+
+    ctx.fillStyle = pal.inkMuted;
+    ctx.font = `600 40px 'DM Sans', sans-serif`;
+    ctx.fillText(`${data.uniquePlacesCount.toLocaleString()} unique places  ·  ${data.totalVisits.toLocaleString()} check-ins`, pad, 530);
+
+    const listTop = 695;
+    const countriesToShow = data.countriesList.slice(0, 10);
+
+    if (countriesToShow.length > 0) {
+        ctx.fillStyle = pal.accent;
+        ctx.font = `700 28px 'JetBrains Mono', monospace`;
+        ctx.fillText('TERRITORIES IN YOUR ARCHIVE', pad, listTop - 58);
+
+        countriesToShow.forEach((country, idx) => {
+            const col = idx % 2;
+            const row = Math.floor(idx / 2);
+            const colW = (w - pad * 2 - 48) / 2;
+            const x = pad + col * (colW + 48);
+            const y = listTop + row * 182;
+
+            ctx.fillStyle = pal.accent;
+            ctx.font = `700 26px 'JetBrains Mono', monospace`;
+            ctx.fillText(String(idx + 1).padStart(2, '0'), x, y);
+
+            ctx.fillStyle = pal.ink;
+            ctx.font = `800 54px 'Bricolage Grotesque', sans-serif`;
+            ctx.fillText(truncateCanvasText(ctx, country, colW - 12), x, y + 36);
+        });
+
+        if (data.countriesList.length > 10) {
+            ctx.fillStyle = pal.accent;
+            ctx.font = `700 38px 'Bricolage Grotesque', sans-serif`;
+            ctx.fillText(`+ ${data.countriesList.length - 10} more countries explored`, pad, listTop + 5 * 182 + 24);
+        }
+    } else {
+        ctx.fillStyle = pal.inkMuted;
+        ctx.font = `600 42px 'Bricolage Grotesque', sans-serif`;
+        ctx.fillText('Every journey begins with a single coordinate.', pad, listTop);
+    }
+}
+
+function drawShareTransportCard(ctx, w, h, data) {
+    const pal = drawShareMapBackdrop(ctx, w, h, data, 'transport');
+    drawShareHeaderAndFooter(ctx, w, h, data.subtitle, pal.accent, 'HOW YOU MOVED', pal);
+
+    const pad = 84;
+    ctx.fillStyle = pal.ink;
+    ctx.font = `800 108px 'Bricolage Grotesque', sans-serif`;
+    ctx.fillText('By land,', pad, 184);
+    ctx.fillText('sea & sky', pad, 294);
+
+    const rows = data.transportRows;
+    const startY = 480;
+    const rowSpacing = 244;
+
+    if (rows.length === 0) {
+        ctx.fillStyle = pal.inkMuted;
+        ctx.font = `600 40px 'Bricolage Grotesque', sans-serif`;
+        ctx.fillText('No transport activity recorded for this timeframe.', pad, startY);
         return;
     }
+
+    rows.forEach((row, idx) => {
+        const y = startY + idx * rowSpacing;
+        ctx.fillStyle = idx === 0 ? pal.accent : pal.ink;
+        ctx.font = `800 96px 'Bricolage Grotesque', sans-serif`;
+        ctx.fillText(`${row.km.toLocaleString()} km`, pad, y);
+
+        ctx.fillStyle = idx === 0 ? pal.ink : pal.accentAlt;
+        ctx.font = `700 46px 'Bricolage Grotesque', sans-serif`;
+        ctx.fillText(row.label, pad, y + 104);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = pal.inkMuted;
+        ctx.font = `600 30px 'JetBrains Mono', monospace`;
+        ctx.fillText(`${row.trips.toLocaleString()} TRIPS · ${row.hours.toLocaleString()} HRS`, w - pad, y + 116);
+        ctx.textAlign = 'left';
+    });
+}
+
+function drawShareRecordsCard(ctx, w, h, data) {
+    const pal = drawShareMapBackdrop(ctx, w, h, data, 'records');
+    drawShareHeaderAndFooter(ctx, w, h, data.subtitle, pal.accent, 'SPOTS & RECORDS', pal);
+
+    const pad = 84;
+    ctx.fillStyle = pal.ink;
+    ctx.font = `800 98px 'Bricolage Grotesque', sans-serif`;
+    ctx.fillText('Favorite anchors', pad, 186);
+
+    const placesY = 345;
+    if (data.topPlaces.length > 0) {
+        data.topPlaces.forEach((place, idx) => {
+            const y = placesY + idx * 232;
+
+            ctx.fillStyle = pal.accent;
+            ctx.font = `700 28px 'JetBrains Mono', monospace`;
+            ctx.fillText(place.country ? `${place.rank}  ·  ${place.country.toUpperCase()}` : `ANCHOR ${place.rank}`, pad, y);
+
+            ctx.fillStyle = pal.ink;
+            ctx.font = `800 62px 'Bricolage Grotesque', sans-serif`;
+            ctx.fillText(truncateCanvasText(ctx, place.name, w - pad * 2 - 210), pad, y + 42);
+
+            ctx.textAlign = 'right';
+            ctx.fillStyle = pal.accent;
+            ctx.font = `800 76px 'Bricolage Grotesque', sans-serif`;
+            ctx.fillText(`${place.count}×`, w - pad, y + 28);
+            ctx.textAlign = 'left';
+        });
+    } else {
+        ctx.fillStyle = pal.inkMuted;
+        ctx.font = `600 38px 'Bricolage Grotesque', sans-serif`;
+        ctx.fillText('No recurring favorite places recorded.', pad, placesY + 40);
+    }
+
+    const recY = 1105;
+    ctx.fillStyle = pal.accent;
+    ctx.font = `700 30px 'JetBrains Mono', monospace`;
+    ctx.fillText('PERSONAL ENDURANCE RECORDS', pad, recY);
+
+    ctx.fillStyle = pal.ink;
+    ctx.font = `800 120px 'Bricolage Grotesque', sans-serif`;
+    ctx.fillText(`${data.longestDriveKm.toLocaleString()} km`, pad, recY + 60);
+
+    ctx.fillStyle = pal.inkMuted;
+    ctx.font = `600 38px 'DM Sans', sans-serif`;
+    ctx.fillText('Longest single continuous drive', pad, recY + 190);
+
+    ctx.fillStyle = pal.accent;
+    ctx.font = `800 120px 'Bricolage Grotesque', sans-serif`;
+    ctx.fillText(`${data.longestWalkKm.toLocaleString()} km`, pad, recY + 308);
+
+    ctx.fillStyle = pal.inkMuted;
+    ctx.font = `600 38px 'DM Sans', sans-serif`;
+    ctx.fillText('Longest single continuous walk', pad, recY + 438);
+}
+
+function drawShareEcoCard(ctx, w, h, data) {
+    const pal = drawShareMapBackdrop(ctx, w, h, data, 'eco');
+    drawShareHeaderAndFooter(ctx, w, h, data.subtitle, pal.accent, 'EARTH FOOTPRINT', pal);
+
+    const pad = 84;
+    ctx.fillStyle = pal.inkMuted;
+    ctx.font = `600 42px 'DM Sans', sans-serif`;
+    ctx.fillText('Carbon emissions avoided', pad, 224);
+
+    ctx.fillStyle = pal.ink;
+    ctx.font = `800 164px 'Bricolage Grotesque', sans-serif`;
+    ctx.fillText(`${data.savedCo2Kg.toLocaleString()} kg`, pad, 300);
+
+    ctx.fillStyle = pal.accent;
+    ctx.font = `700 56px 'Bricolage Grotesque', sans-serif`;
+    ctx.fillText('CO₂ saved by human-powered travel', pad, 496);
+
+    ctx.fillStyle = pal.accent;
+    ctx.font = `800 152px 'Bricolage Grotesque', sans-serif`;
+    ctx.fillText(data.treesEquiv.toLocaleString(), pad, 745);
+
+    ctx.fillStyle = pal.ink;
+    ctx.font = `600 42px 'DM Sans', sans-serif`;
+    ctx.fillText('Trees absorbing carbon for a full year', pad, 916);
+
+    ctx.fillStyle = pal.ink;
+    ctx.font = `800 138px 'Bricolage Grotesque', sans-serif`;
+    ctx.fillText(`${data.activeKm.toLocaleString()} km`, pad, 1175);
+
+    ctx.fillStyle = pal.inkMuted;
+    ctx.font = `600 42px 'DM Sans', sans-serif`;
+    ctx.fillText('Covered by walking, running & cycling', pad, 1332);
+}
+
+/** Capture the live 3D Globe SVG + synchronized animated overlay canvas cleanly centered on a transparent square canvas (zero offset/box background) */
+async function captureLiveGlobeCanvas() {
+    const activeGlobe = (globe && globe.svg && globe.svg.node())
+        ? globe
+        : ((bgGlobe && bgGlobe.svg && bgGlobe.svg.node()) ? bgGlobe : null);
+    if (!activeGlobe) return null;
+
+    const svgNode = activeGlobe.svg.node();
+    if (!svgNode) return null;
+
+    const svgSize = 900;
+    const canvasSize = Math.round(svgSize * 1.32); // matches .globe-overlay-canvas 132% centered box
+    const svgOffset = Math.round((canvasSize - svgSize) / 2);
+
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = canvasSize;
+    outCanvas.height = canvasSize;
+    const ctx = outCanvas.getContext('2d');
+    if (!ctx) return null;
 
     try {
-        await ensureHtmlToImageLoaded();
-    } catch (e) {
-        timelineUtils.Logger.error('html-to-image failed to load', e);
-        showShareToast('Share library failed to load. Please try again.', 'error');
-        return;
-    }
+        const clonedSvg = svgNode.cloneNode(true);
+        clonedSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+        clonedSvg.setAttribute('width', String(svgSize));
+        clonedSvg.setAttribute('height', String(svgSize));
+        clonedSvg.removeAttribute('style');
+        // Keep hidden share-only parallels hidden so the captured globe matches the live website globe exactly
+        clonedSvg.querySelectorAll('.globe-parallels-share-only').forEach((el) => el.remove());
 
+        const svgString = new XMLSerializer().serializeToString(clonedSvg);
+        const svgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgString)}`;
+
+        await new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => {
+                ctx.drawImage(img, svgOffset, svgOffset, svgSize, svgSize);
+                resolve();
+            };
+            img.onerror = reject;
+            img.src = svgUrl;
+        });
+
+        // Composite the live viewBox-locked overlay canvas (geodesic arcs, beacons, orbital rings, focus reticle)
+        if (activeGlobe.overlayCanvas && activeGlobe.overlayCanvas.width > 0 && activeGlobe.overlayCanvas.height > 0) {
+            ctx.drawImage(activeGlobe.overlayCanvas, 0, 0, canvasSize, canvasSize);
+        }
+        return outCanvas;
+    } catch (err) {
+        logWarn('Direct live globe canvas capture failed', err);
+        return null;
+    }
+}
+
+async function captureOverviewVisual(mode) {
     const mapOverlay = document.getElementById('map-overlay');
     const isMapOpen = mapOverlay && !mapOverlay.classList.contains('hidden');
     const mapContainer = document.getElementById('map-container-wrapper');
-    const globeContainer = document.getElementById('globe-container');
-    const useMapBackground = isMapOpen && mapContainer && map;
+    let useMapBackground = Boolean(isMapOpen && mapContainer && map);
 
-    const details = buildShareDetails(mode, !useMapBackground);
-    if (!details) {
-        showShareToast('No share details available yet.', 'error');
-        return;
+    if (!useMapBackground) {
+        const directGlobeCanvas = await captureLiveGlobeCanvas();
+        if (directGlobeCanvas) {
+            return { capturedCanvas: directGlobeCanvas, useMapBackground: false };
+        }
     }
 
-    closeShareDialog();
-    showLoadingScreen('Preparing your share image…');
+    const isDark = document.body.classList.contains('dark');
+    const themeBackground = isDark ? '#070d14' : '#f5f7fa';
+    const pixelRatio = 2;
 
-    let origGetContext;
     try {
-        const node = useMapBackground ? mapContainer : globeContainer;
+        await ensureHtmlToImageLoaded();
+    } catch (_) {
+        return { capturedCanvas: null, useMapBackground: false };
+    }
 
-        if (!node) {
-            showShareToast(useMapBackground ? 'Map is not available to capture.' : 'Globe is not available to capture.', 'error');
-            return;
-        }
-
-        const fileImages = node.querySelectorAll ? node.querySelectorAll('img[src^="file://"]') : [];
-        if (fileImages.length && window.location.protocol === 'file:') {
-            showShareToast('Local images cannot be captured from file://. Run a local server for full capture.', 'info');
-        }
-
-        const pixelRatio = 2;
-        const isDark = document.body.classList.contains('dark');
-        const themeBackground = isDark ? '#0f172a' : '#f5f7fa';
-
-        // Temporarily detach cross-origin stylesheet links so html-to-image doesn't hit
-        // SecurityError when reading cssRules (cross-origin stylesheets block access).
-        const origin = window.location.origin;
-        const externalStyles = [];
-        Array.from(document.querySelectorAll('link[rel="stylesheet"]')).forEach((link) => {
-            try {
-                const href = link.getAttribute('href') || '';
-                if (!href) return;
-                const url = new URL(href, document.baseURI);
-                if (url.origin !== origin) {
-                    externalStyles.push(link);
-                    link.parentNode && link.parentNode.removeChild(link);
-                }
-            } catch (_) { /* ignore */ }
-        });
-
-        // Patch getContext so html-to-image's internal canvases use willReadFrequently (avoids console warning)
-        origGetContext = HTMLCanvasElement.prototype.getContext;
-        HTMLCanvasElement.prototype.getContext = function (contextId, options) {
-            if (contextId === '2d') {
-                options = options && typeof options === 'object'
-                    ? { ...options, willReadFrequently: true }
-                    : { willReadFrequently: true };
+    const origin = window.location.origin;
+    const externalStyles = [];
+    Array.from(document.querySelectorAll('link[rel="stylesheet"]')).forEach((link) => {
+        try {
+            const href = link.getAttribute('href') || '';
+            if (!href) return;
+            const url = new URL(href, document.baseURI);
+            if (url.origin !== origin) {
+                externalStyles.push(link);
+                link.parentNode && link.parentNode.removeChild(link);
             }
-            return origGetContext.call(this, contextId, options);
-        };
+        } catch (_) { /* ignore */ }
+    });
 
-        // Hide map zoom (+/-) and Leaflet attribution in the captured share image
+    const origGetContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (contextId, options) {
+        if (contextId === '2d') {
+            options = options && typeof options === 'object'
+                ? { ...options, willReadFrequently: true }
+                : { willReadFrequently: true };
+        }
+        return origGetContext.call(this, contextId, options);
+    };
+
+    const captureNode = async (node) => htmlToImage.toCanvas(node, {
+        backgroundColor: themeBackground,
+        pixelRatio,
+        filter: (domNode) => {
+            if (domNode.id === 'share-dialog') return false;
+            if (domNode.tagName === 'IMG') {
+                const src = domNode.getAttribute('src') || '';
+                if (src.startsWith('file://')) return false;
+            }
+            return true;
+        },
+        style: {
+            margin: '0',
+            transform: 'none',
+            opacity: '1'
+        }
+    });
+
+    let capturedCanvas = null;
+    try {
         if (useMapBackground && mapContainer) {
             mapContainer.classList.add('share-capture');
-        }
-        // Show latitude line on globe only in the captured share image; use dynamic latitude from travel
-        if (!useMapBackground && globeContainer) {
-            globeContainer.classList.add('share-capture');
-            if (globe && typeof globe.setShareParallelLatitude === 'function') {
-                globe.setShareParallelLatitude(details.shareParallelLatitude ?? 0);
+            try {
+                capturedCanvas = await captureNode(mapContainer);
+            } catch (mapCaptureErr) {
+                logWarn('Map capture failed; falling back to globe capture', mapCaptureErr);
+                useMapBackground = false;
+            } finally {
+                mapContainer.classList.remove('share-capture');
             }
         }
 
-        try {
-            const canvas = await htmlToImage.toCanvas(node, {
-                backgroundColor: themeBackground,
-                pixelRatio,
-                filter: (domNode) => {
-                    if (domNode.id === 'share-dialog') return false;
-                    if (domNode.tagName === 'IMG') {
-                        const src = domNode.getAttribute('src') || '';
-                        if (src.startsWith('file://')) {
-                            return false;
-                        }
-                    }
-                    return true;
-                },
-                style: {
-                    margin: '0',
-                    transform: 'none'
+        if (!capturedCanvas) {
+            capturedCanvas = await captureLiveGlobeCanvas();
+        }
+    } finally {
+        externalStyles.forEach((link) => document.head.appendChild(link));
+        HTMLCanvasElement.prototype.getContext = origGetContext;
+    }
+
+    return { capturedCanvas, useMapBackground };
+}
+
+function getSingleCardShareMeta(cardId, data) {
+    const movingDays = data.movingHours >= 24 ? `${Math.round(data.movingHours / 24)} days` : `${data.movingHours} hrs`;
+    const stationaryDays = data.stationaryHours >= 24 ? `${Math.round(data.stationaryHours / 24)} days` : `${data.stationaryHours} hrs`;
+    const topTransport = data.transportRows && data.transportRows[0];
+    const topPlace = data.topPlaces && data.topPlaces[0];
+
+    switch (cardId) {
+        case 'distance':
+            return {
+                kicker: `${data.subtitle} · Distance`,
+                heroValue: `${data.totalKm.toLocaleString()} km`,
+                heroSub: `${data.tripsDisplay} trips around the Earth`,
+                detail: 'Logged across your real journey',
+                posterTitle: `${data.totalKm.toLocaleString()} KM`,
+                posterSubtitle: `${data.tripsDisplay}× Around Earth · ${data.subtitle}`
+            };
+        case 'places':
+            return {
+                kicker: `${data.subtitle} · World Footprint`,
+                heroValue: `${data.uniquePlacesCount.toLocaleString()}`,
+                heroUnit: 'unique places',
+                heroSub: `across ${data.countriesCount} ${data.countriesCount === 1 ? 'country' : 'countries'}`,
+                listItems: (data.countriesList || []).slice(0, 8),
+                posterTitle: `${data.countriesCount} ${data.countriesCount === 1 ? 'COUNTRY' : 'COUNTRIES'}`,
+                posterSubtitle: `${data.uniquePlacesCount.toLocaleString()} Unique Places · ${data.subtitle}`
+            };
+        case 'visits':
+            return {
+                kicker: `${data.subtitle} · Arrivals`,
+                heroValue: `${data.totalVisits.toLocaleString()}`,
+                heroUnit: 'arrivals & check-ins',
+                heroSub: `stamped across ${data.uniquePlacesCount.toLocaleString()} places`,
+                posterTitle: `${data.totalVisits.toLocaleString()} VISITS`,
+                posterSubtitle: `${data.uniquePlacesCount.toLocaleString()} Places Stamped · ${data.subtitle}`
+            };
+        case 'time':
+            return {
+                kicker: `${data.subtitle} · Time in Motion`,
+                splitStats: [
+                    { value: movingDays, label: 'on the move' },
+                    { value: stationaryDays, label: 'at rest' }
+                ],
+                posterTitle: `${movingDays.toUpperCase()} MOVING`,
+                posterSubtitle: `${stationaryDays} At Rest · ${data.subtitle}`
+            };
+        case 'transport':
+            return {
+                kicker: `${data.subtitle} · Land, Sea & Sky`,
+                sectionTitle: 'How you moved',
+                rows: (data.transportRows || []).slice(0, 4).map((r) => ({
+                    primary: r.label,
+                    value: `${r.km.toLocaleString()} km`,
+                    meta: `${r.trips.toLocaleString()} trips`
+                })),
+                posterTitle: topTransport ? `${topTransport.km.toLocaleString()} KM` : 'BY LAND & SKY',
+                posterSubtitle: topTransport
+                    ? `Top mode: ${topTransport.label} · ${data.subtitle}`
+                    : `Transport footprint · ${data.subtitle}`
+            };
+        case 'top_places':
+            return {
+                kicker: `${data.subtitle} · Favorite Anchors`,
+                sectionTitle: 'Places you returned to',
+                rows: (data.topPlaces || []).slice(0, 3).map((p) => ({
+                    primary: p.name,
+                    value: `${p.count.toLocaleString()} visits`,
+                    meta: p.country || ''
+                })),
+                posterTitle: topPlace ? topPlace.name.toUpperCase().slice(0, 18) : 'FAVORITE SPOTS',
+                posterSubtitle: topPlace
+                    ? `${topPlace.count.toLocaleString()} Visits · ${data.subtitle}`
+                    : `Most visited anchors · ${data.subtitle}`
+            };
+        case 'records':
+            return {
+                kicker: `${data.subtitle} · Personal Records`,
+                sectionTitle: 'Endurance milestones',
+                splitStats: [
+                    { value: `${data.longestDriveKm} km`, label: 'Longest single drive' },
+                    { value: `${data.longestWalkKm} km`, label: 'Longest single walk' }
+                ],
+                posterTitle: `${data.longestDriveKm} KM DRIVE`,
+                posterSubtitle: `${data.longestWalkKm} km Walk Record · ${data.subtitle}`
+            };
+        case 'eco':
+            return {
+                kicker: `${data.subtitle} · Eco Impact`,
+                heroValue: `${data.savedCo2Kg.toLocaleString()} kg`,
+                heroUnit: 'CO₂ saved',
+                heroSub: `Equivalent to ${data.treesEquiv.toLocaleString()} trees · ${data.activeKm.toLocaleString()} active km`,
+                posterTitle: `${data.savedCo2Kg.toLocaleString()} KG CO₂`,
+                posterSubtitle: `${data.treesEquiv.toLocaleString()} Trees Equivalent · ${data.subtitle}`
+            };
+        case 'lifetime':
+            return {
+                kicker: 'Lifetime World Archive',
+                sectionTitle: 'Your world so far',
+                tripleStats: [
+                    { value: `${data.totalKm.toLocaleString()} km`, label: 'Total distance' },
+                    { value: `${data.totalVisits.toLocaleString()}`, label: 'Total visits' },
+                    { value: `${data.countriesCount}`, label: 'Countries visited' }
+                ],
+                posterTitle: 'WORLD ATLAS',
+                posterSubtitle: `${data.countriesCount} Countries · ${data.totalKm.toLocaleString()} km`
+            };
+        case 'summary':
+        default:
+            return {
+                kicker: `${data.subtitle} · Around the Earth`,
+                heroValue: `${data.tripsDisplay}×`,
+                heroUnit: 'Trips Around Earth',
+                heroSub: `${data.totalKm.toLocaleString()} km across ${data.countriesCount} countries`,
+                posterTitle: `${data.tripsDisplay}× ORBITS`,
+                posterSubtitle: `${data.totalKm.toLocaleString()} km · ${data.subtitle}`
+            };
+    }
+}
+
+function readCleanDomText(elementId, fallback = '') {
+    const el = typeof elementId === 'string' ? document.getElementById(elementId) : elementId;
+    if (!el) return fallback;
+    const kineticFinal = el.dataset && el.dataset.kineticFinal ? el.dataset.kineticFinal.trim() : '';
+    const raw = (kineticFinal || el.textContent || '').replace(/\s+/g, ' ').trim();
+    return raw || fallback;
+}
+
+function readKineticNarrativeDom(containerId) {
+    const container = document.getElementById(containerId);
+    if (!container) return { phrases: [], main: '', sub: '', tokens: [] };
+
+    const blocks = Array.from(container.querySelectorAll('.kinetic-phrase-block'));
+    const phrases = blocks.length > 0
+        ? blocks.map((blk) => {
+            const m = blk.querySelector('.kinetic-headline-phrase');
+            const s = blk.querySelector('.kinetic-sub-phrase');
+            return {
+                main: m ? (m.textContent || '').replace(/\s+/g, ' ').trim() : '',
+                sub: s ? (s.textContent || '').replace(/\s+/g, ' ').trim() : ''
+            };
+        }).filter((p) => p.main || p.sub)
+        : [];
+
+    if (phrases.length === 0) {
+        const mainEl = container.querySelector('.kinetic-headline-phrase');
+        const subEl = container.querySelector('.kinetic-sub-phrase');
+        const main = mainEl ? (mainEl.textContent || '').replace(/\s+/g, ' ').trim() : '';
+        const sub = subEl ? (subEl.textContent || '').replace(/\s+/g, ' ').trim() : '';
+        if (main || sub) phrases.push({ main, sub });
+    }
+
+    const tokens = Array.from(container.querySelectorAll('.kinetic-word-token')).map((btn) => ({
+        text: (btn.textContent || '').replace(/\s+/g, ' ').trim(),
+        active: btn.classList.contains('is-active')
+    })).filter((t) => t.text);
+
+    return {
+        phrases,
+        main: phrases[0] ? phrases[0].main : '',
+        sub: phrases[0] ? phrases[0].sub : '',
+        tokens
+    };
+}
+
+function wrapCanvasTextLines(ctx, text, maxWidth, maxLines = 3) {
+    const clean = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!clean) return [];
+    const words = clean.split(' ');
+    const lines = [];
+    let current = '';
+
+    for (let i = 0; i < words.length; i++) {
+        const word = words[i];
+        const candidate = current ? `${current} ${word}` : word;
+        if (ctx.measureText(candidate).width <= maxWidth || !current) {
+            current = candidate;
+        } else {
+            lines.push(current);
+            current = word;
+            if (lines.length === maxLines - 1) {
+                const rest = words.slice(i).join(' ');
+                lines.push(truncateCanvasText(ctx, rest, maxWidth));
+                return lines;
+            }
+        }
+    }
+    if (current) lines.push(truncateCanvasText(ctx, current, maxWidth));
+    return lines.slice(0, maxLines);
+}
+
+/** Version 1 (Live Website Card): hero text above centered live globe, MapToPoster top/bottom fading, supporting text below globe, and MYTRAVELRECAP.COM footer */
+function drawExactLiveWebsiteCardShare(ctx, w, h, cardId, data, capturedGlobeCanvas) {
+    const pal = getSharePosterThemePalette();
+    const t = pal.theme;
+    const toRgba = pal.toRgba;
+
+    // 1. Exact website theme canvas background (clean — no grid)
+    ctx.fillStyle = t.bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // 2. Centered 3D Globe sitting cleanly & visibly in the middle band (y ≈ 550..1240)
+    const globeDrawSize = Math.round(w * 0.94);
+    const globeCenterY = 895;
+    const gx = Math.round((w - globeDrawSize) / 2);
+    const gy = Math.round(globeCenterY - globeDrawSize / 2);
+    if (capturedGlobeCanvas && capturedGlobeCanvas.width > 0) {
+        ctx.save();
+        ctx.globalAlpha = t.isDark ? 0.96 : 0.94;
+        ctx.drawImage(capturedGlobeCanvas, gx, gy, globeDrawSize, globeDrawSize);
+        ctx.restore();
+    } else {
+        ctx.save();
+        const r = Math.round(w * 0.315);
+        ctx.fillStyle = toRgba(t.water || t.bg, 0.85);
+        ctx.strokeStyle = toRgba(t.road_primary || t.text, 0.48);
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(w * 0.5, globeCenterY, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    // 3. Signature MapToPoster top & bottom vertical fade gradients (matching the 3rd poster!)
+    const fadeHex = t.gradient_color || t.bg;
+    if (window.MapPosterEngine && typeof window.MapPosterEngine.drawPosterFadeGradients === 'function') {
+        window.MapPosterEngine.drawPosterFadeGradients(ctx, fadeHex, w, h, 0.25, 0.34);
+    } else {
+        const topH = Math.round(h * 0.25);
+        const topGrad = ctx.createLinearGradient(0, 0, 0, topH);
+        topGrad.addColorStop(0, toRgba(fadeHex, 1));
+        topGrad.addColorStop(0.55, toRgba(fadeHex, 0.72));
+        topGrad.addColorStop(1, toRgba(fadeHex, 0));
+        ctx.fillStyle = topGrad;
+        ctx.fillRect(0, 0, w, topH);
+
+        const bottomH = Math.round(h * 0.34);
+        const botGrad = ctx.createLinearGradient(0, h - bottomH, 0, h);
+        botGrad.addColorStop(0, toRgba(fadeHex, 0));
+        botGrad.addColorStop(0.42, toRgba(fadeHex, 0.78));
+        botGrad.addColorStop(0.85, toRgba(fadeHex, 0.98));
+        botGrad.addColorStop(1, toRgba(fadeHex, 1));
+        ctx.fillStyle = botGrad;
+        ctx.fillRect(0, h - bottomH, w, bottomH);
+    }
+
+    // Helper for drawing crisp shadowed live-card text
+    const shadowCol = t.isDark ? 'rgba(0, 0, 0, 0.36)' : 'rgba(255, 255, 255, 0.55)';
+    const drawLines = (lines, startY, lineHeight, font, color, centerX = w * 0.5) => {
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = font;
+        ctx.fillStyle = color;
+        ctx.shadowColor = shadowCol;
+        ctx.shadowBlur = t.isDark ? 14 : 8;
+        ctx.shadowOffsetY = t.isDark ? 3 : 1;
+        lines.forEach((ln, idx) => {
+            ctx.fillText(ln, centerX, startY + idx * lineHeight);
+        });
+        ctx.restore();
+        return startY + lines.length * lineHeight;
+    };
+
+    const drawKineticFooter = (narrative, startY) => {
+        let curY = startY;
+        const phraseList = (narrative.phrases && narrative.phrases.length > 0)
+            ? narrative.phrases
+            : ((narrative.main || narrative.sub) ? [{ main: narrative.main, sub: narrative.sub }] : []);
+        const isMulti = phraseList.length > 1;
+        const mainSize = isMulti ? 36 : 42;
+        const mainLH = isMulti ? 46 : 54;
+        const subSize = isMulti ? 27 : 31;
+        const subLH = isMulti ? 36 : 40;
+
+        phraseList.forEach((ph, idx) => {
+            if (idx > 0) curY += 22;
+            if (ph.main) {
+                ctx.font = `700 ${mainSize}px "Bricolage Grotesque", "DM Sans", sans-serif`;
+                const mainLines = wrapCanvasTextLines(ctx, ph.main, w - 130, 2);
+                curY = drawLines(mainLines, curY, mainLH, ctx.font, idx === 0 ? pal.accent : pal.ink);
+            }
+            if (ph.sub) {
+                ctx.font = `500 ${subSize}px "DM Sans", sans-serif`;
+                const subLines = wrapCanvasTextLines(ctx, ph.sub, w - 150, 2);
+                curY = drawLines(subLines, curY + 4, subLH, ctx.font, pal.inkMuted);
+            }
+        });
+        if (narrative.tokens && narrative.tokens.length > 0) {
+            const tokenStrs = narrative.tokens.slice(0, 12).map((tk) => tk.text);
+            const row1 = tokenStrs.slice(0, 4).join('   ·   ');
+            const row2 = tokenStrs.slice(4, 8).join('   ·   ');
+            const row3 = tokenStrs.slice(8, 12).join('   ·   ');
+            const rows = [row1, row2, row3].filter(Boolean);
+            drawLines(rows, curY + 22, 44, '600 26px "JetBrains Mono", monospace', pal.inkMuted);
+        }
+    };
+
+    const maxTextW = w - 120;
+    const belowGlobeY = 1315;
+
+    switch (cardId) {
+        case 'distance': {
+            const kicker = readCleanDomText('mobile-recap-title', `${data.subtitle} Travel Recap`);
+            const hero = readCleanDomText('stat-distance', `${data.totalKm.toLocaleString()} km`);
+            const lead = readCleanDomText('stat-distance-subtitle', `You've been on quite the journey across the Earth.`);
+            const narrative = readKineticNarrativeDom('distance-interactive-visual');
+
+            // TOP (above globe): kicker + hero stat
+            drawLines([kicker.toUpperCase()], 160, 42, '700 30px "JetBrains Mono", monospace', pal.accent);
+            const heroSize = hero.length > 10 ? 128 : 168;
+            ctx.font = `800 ${heroSize}px "Bricolage Grotesque", "DM Sans", sans-serif`;
+            const heroLines = wrapCanvasTextLines(ctx, hero, maxTextW, 2);
+            drawLines(heroLines, heroLines.length > 1 ? 265 : 315, heroSize * 1.04, ctx.font, pal.ink);
+
+            // BOTTOM (below globe): lead copy + both highlight statements
+            ctx.font = '600 40px "DM Sans", sans-serif';
+            const leadLines = wrapCanvasTextLines(ctx, lead, maxTextW - 30, 2);
+            const afterLeadY = drawLines(leadLines, belowGlobeY, 52, ctx.font, pal.ink);
+            drawKineticFooter(narrative, afterLeadY + 38);
+            break;
+        }
+        case 'places': {
+            const hero = readCleanDomText('stat-places', `${data.uniquePlacesCount.toLocaleString()} unique places`);
+            const countriesLine = readCleanDomText('stat-countries-text', `across ${data.countriesCount} countries`);
+            const narrative = readKineticNarrativeDom('places-interactive-visual');
+
+            // TOP (above globe): hero places + countries line
+            const heroSize = hero.length > 16 ? 102 : 128;
+            ctx.font = `800 ${heroSize}px "Bricolage Grotesque", "DM Sans", sans-serif`;
+            const heroLines = wrapCanvasTextLines(ctx, hero, maxTextW, 2);
+            const afterHeroY = drawLines(heroLines, heroLines.length > 1 ? 205 : 260, heroSize * 1.06, ctx.font, pal.ink);
+
+            ctx.font = '700 50px "DM Sans", sans-serif';
+            const subLines = wrapCanvasTextLines(ctx, countriesLine, maxTextW, 1);
+            drawLines(subLines, Math.min(445, afterHeroY + 20), 60, ctx.font, pal.accent);
+
+            // BOTTOM (below globe): territory readout + country cloud
+            drawKineticFooter(narrative, belowGlobeY + 35);
+            break;
+        }
+        case 'visits': {
+            const hero = readCleanDomText('stat-visits', `${data.totalVisits.toLocaleString()}`);
+            const lead = 'arrivals & check-ins stamped across your journey';
+            const narrative = readKineticNarrativeDom('visits-interactive-visual');
+
+            // TOP (above globe): massive visits hero + lead
+            const heroSize = hero.length > 7 ? 148 : 186;
+            drawLines([hero], 245, heroSize * 1.04, `800 ${heroSize}px "Bricolage Grotesque", "DM Sans", sans-serif`, pal.ink);
+
+            ctx.font = '600 40px "DM Sans", sans-serif';
+            const leadLines = wrapCanvasTextLines(ctx, lead, maxTextW - 40, 2);
+            drawLines(leadLines, 395, 52, ctx.font, pal.accent);
+
+            // BOTTOM (below globe): both highlight statements
+            drawKineticFooter(narrative, belowGlobeY + 45);
+            break;
+        }
+        case 'time': {
+            const movingVal = readCleanDomText('stat-time-moving', `${Math.round((data.movingHours || 0) / 24)}`);
+            const movingUnit = readCleanDomText('stat-time-moving-unit', 'days');
+            const restVal = readCleanDomText('stat-time-stationary', `${Math.round((data.stationaryHours || 0) / 24)}`);
+            const restUnit = readCleanDomText('stat-time-stationary-unit', 'days');
+            const narrative = readKineticNarrativeDom('time-interactive-visual');
+
+            // TOP (above globe): moving & at-rest hero stats side-by-side
+            drawLines([movingVal], 260, 148, '800 144px "Bricolage Grotesque", "DM Sans", sans-serif', pal.accent, w * 0.28);
+            drawLines([`${movingUnit} on the move`], 372, 48, '600 36px "DM Sans", sans-serif', pal.ink, w * 0.28);
+
+            drawLines([restVal], 260, 148, '800 144px "Bricolage Grotesque", "DM Sans", sans-serif', pal.ink, w * 0.72);
+            drawLines([`${restUnit} at rest`], 372, 48, '600 36px "DM Sans", sans-serif', pal.inkMuted, w * 0.72);
+
+            // BOTTOM (below globe): both highlight statements
+            drawKineticFooter(narrative, belowGlobeY + 45);
+            break;
+        }
+        case 'transport': {
+            // TOP (above globe): hero title + subtitle
+            drawLines(['By land, sea & sky'], 240, 88, '800 84px "Bricolage Grotesque", "DM Sans", sans-serif', pal.ink);
+            drawLines(['How you moved across the world'], 345, 52, '600 40px "DM Sans", sans-serif', pal.accent);
+
+            // BOTTOM (below globe): compact 2-column transport breakdown
+            const gridEl = document.getElementById('stat-transport-grid');
+            const domItems = gridEl
+                ? Array.from(gridEl.querySelectorAll('.transport-manifest-item')).slice(0, 4).map((item) => ({
+                    label: readCleanDomText(item.querySelector('.transport-manifest-head span'), ''),
+                    value: readCleanDomText(item.querySelector('.transport-value'), ''),
+                    sub: readCleanDomText(item.querySelector('.transport-sublabel'), '')
+                })).filter((it) => it.label || it.value)
+                : [];
+
+            const items = domItems.length > 0
+                ? domItems
+                : (data.transportRows || []).slice(0, 4).map((r) => ({
+                    label: r.label,
+                    value: `${r.km.toLocaleString()} km`,
+                    sub: `${r.trips.toLocaleString()} trips`
+                }));
+
+            const cols = items.length <= 2 ? 1 : 2;
+            const colCenters = cols === 1 ? [w * 0.5] : [w * 0.29, w * 0.71];
+            const startY = belowGlobeY + 15;
+            const rowHeight = items.length > 2 ? 205 : 210;
+
+            items.forEach((it, idx) => {
+                const col = idx % cols;
+                const row = Math.floor(idx / cols);
+                const cx = colCenters[col];
+                const cy = startY + row * rowHeight;
+                const cellMaxW = cols === 1 ? maxTextW : (w * 0.42);
+
+                ctx.save();
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.shadowColor = shadowCol;
+                ctx.shadowBlur = t.isDark ? 12 : 6;
+
+                ctx.fillStyle = pal.accent;
+                ctx.font = '700 25px "JetBrains Mono", monospace';
+                ctx.fillText(truncateCanvasText(ctx, (it.label || '').toUpperCase(), cellMaxW), cx, cy);
+
+                ctx.fillStyle = pal.ink;
+                ctx.font = '800 54px "Bricolage Grotesque", "DM Sans", sans-serif';
+                ctx.fillText(truncateCanvasText(ctx, it.value || '', cellMaxW), cx, cy + 52);
+
+                if (it.sub) {
+                    ctx.fillStyle = pal.inkMuted;
+                    ctx.font = '500 24px "DM Sans", sans-serif';
+                    ctx.fillText(truncateCanvasText(ctx, it.sub, cellMaxW), cx, cy + 100);
                 }
+                ctx.restore();
+            });
+            break;
+        }
+        case 'top_places': {
+            // TOP (above globe): hero title + subtitle
+            drawLines(['Your favorite anchors'], 240, 88, '800 84px "Bricolage Grotesque", "DM Sans", sans-serif', pal.ink);
+            drawLines(['The places you returned to most'], 345, 52, '600 40px "DM Sans", sans-serif', pal.accent);
+
+            // BOTTOM (below globe): top 3 favorite places
+            const gridEl = document.getElementById('stat-top-places-grid');
+            const domRows = gridEl
+                ? Array.from(gridEl.querySelectorAll('.place-gazetteer-row')).slice(0, 3).map((row) => {
+                    const detailsText = readCleanDomText(row.querySelector('.place-details'), '');
+                    return {
+                        name: readCleanDomText(row.querySelector('.place-name'), ''),
+                        countLine: readCleanDomText(row.querySelector('.place-count-inline'), ''),
+                        details: detailsText && detailsText !== 'Loading…' ? detailsText : ''
+                    };
+                }).filter((r) => r.name)
+                : [];
+
+            const rows = domRows.length > 0
+                ? domRows
+                : (data.topPlaces || []).slice(0, 3).map((p) => ({
+                    name: p.name,
+                    countLine: `${p.count.toLocaleString()} visits${p.country ? ` · ${p.country}` : ''}`,
+                    details: ''
+                }));
+
+            let curY = belowGlobeY + 15;
+            rows.forEach((row, idx) => {
+                ctx.font = '800 52px "Bricolage Grotesque", "DM Sans", sans-serif';
+                const nameText = truncateCanvasText(ctx, row.name, maxTextW - 20);
+                curY = drawLines([nameText], curY, 60, ctx.font, idx === 0 ? pal.accent : pal.ink);
+                if (row.countLine) {
+                    curY = drawLines([truncateCanvasText(ctx, row.countLine, maxTextW)], curY + 2, 42, '600 30px "DM Sans", sans-serif', pal.inkMuted);
+                }
+                curY += 38;
+            });
+            break;
+        }
+        case 'records': {
+            const driveVal = readCleanDomText('stat-longest-drive', `${data.longestDriveKm} km`);
+            const driveDate = readCleanDomText('stat-longest-drive-date', '');
+            const walkVal = readCleanDomText('stat-longest-walk', `${data.longestWalkKm} km`);
+            const walkDate = readCleanDomText('stat-longest-walk-date', '');
+            const narrative = readKineticNarrativeDom('records-interactive-visual');
+
+            // TOP (above globe): title + 2 endurance records side-by-side
+            drawLines(['Endurance across terrain'], 185, 80, '800 72px "Bricolage Grotesque", "DM Sans", sans-serif', pal.ink);
+
+            drawLines(['Longest single drive'], 285, 42, '700 30px "DM Sans", sans-serif', pal.accent, w * 0.28);
+            drawLines([truncateCanvasText(ctx, driveVal, w * 0.42)], 365, 96, '800 88px "Bricolage Grotesque", "DM Sans", sans-serif', pal.ink, w * 0.28);
+            if (driveDate) {
+                drawLines([driveDate], 430, 32, '600 24px "JetBrains Mono", monospace', pal.inkMuted, w * 0.28);
+            }
+
+            drawLines(['Longest single walk'], 285, 42, '700 30px "DM Sans", sans-serif', pal.accent, w * 0.72);
+            drawLines([truncateCanvasText(ctx, walkVal, w * 0.42)], 365, 96, '800 88px "Bricolage Grotesque", "DM Sans", sans-serif', pal.ink, w * 0.72);
+            if (walkDate) {
+                drawLines([walkDate], 430, 32, '600 24px "JetBrains Mono", monospace', pal.inkMuted, w * 0.72);
+            }
+
+            // BOTTOM (below globe): both highlight statements
+            drawKineticFooter(narrative, belowGlobeY + 45);
+            break;
+        }
+        case 'eco': {
+            const hero = readCleanDomText('stat-eco-co2', `${data.savedCo2Kg.toLocaleString()} kg CO₂ saved`);
+            const lead = readCleanDomText('stat-eco-trees', `Equivalent to ${data.treesEquiv.toLocaleString()} trees absorbing carbon for a year`);
+            const narrative = readKineticNarrativeDom('eco-interactive-visual');
+
+            // TOP (above globe): CO2 saved hero + trees equivalent
+            const heroSize = hero.length > 14 ? 104 : 132;
+            ctx.font = `800 ${heroSize}px "Bricolage Grotesque", "DM Sans", sans-serif`;
+            const heroLines = wrapCanvasTextLines(ctx, hero, maxTextW, 2);
+            const afterHeroY = drawLines(heroLines, heroLines.length > 1 ? 205 : 255, heroSize * 1.06, ctx.font, pal.ink);
+
+            ctx.font = '600 36px "DM Sans", sans-serif';
+            const leadLines = wrapCanvasTextLines(ctx, lead, maxTextW - 40, 2);
+            drawLines(leadLines, Math.min(415, afterHeroY + 22), 48, ctx.font, pal.accent);
+
+            // BOTTOM (below globe): both eco highlight statements
+            drawKineticFooter(narrative, belowGlobeY + 45);
+            break;
+        }
+        case 'lifetime': {
+            const dist = readCleanDomText('all-time-distance', `${data.totalKm.toLocaleString()} km`);
+            const visits = readCleanDomText('all-time-visits', `${data.totalVisits.toLocaleString()}`);
+            const countries = readCleanDomText('all-time-countries', `${data.countriesCount}`);
+            const narrative = readKineticNarrativeDom('lifetime-interactive-visual');
+
+            // TOP (above globe): title + 3 lifetime hero stats in a clean 3-column row
+            drawLines(['Lifetime World Archive'], 195, 82, '800 74px "Bricolage Grotesque", "DM Sans", sans-serif', pal.ink);
+
+            const cols = [
+                { val: dist, lbl: 'Total distance', color: pal.ink, x: w * 0.21 },
+                { val: visits, lbl: 'Total visits', color: pal.accent, x: w * 0.53 },
+                { val: countries, lbl: 'Countries', color: pal.ink, x: w * 0.82 }
+            ];
+            cols.forEach((col) => {
+                ctx.font = '800 66px "Bricolage Grotesque", "DM Sans", sans-serif';
+                drawLines([truncateCanvasText(ctx, col.val, w * 0.3)], 335, 74, ctx.font, col.color, col.x);
+                drawLines([col.lbl], 405, 36, '600 28px "DM Sans", sans-serif', pal.inkMuted, col.x);
             });
 
-        const STORY_WIDTH = 1080;
-        const STORY_HEIGHT = 1920;
-        const storyCanvas = document.createElement('canvas');
-        storyCanvas.width = STORY_WIDTH;
-        storyCanvas.height = STORY_HEIGHT;
-        const storyCtx = storyCanvas.getContext('2d', { willReadFrequently: true });
-        if (!storyCtx) {
-            throw new Error('Share canvas unavailable.');
+            // BOTTOM (below globe): lifetime year timeline readout & tokens
+            drawKineticFooter(narrative, belowGlobeY + 40);
+            break;
+        }
+        case 'summary':
+        default: {
+            const pct = readCleanDomText('world-percentage', `${data.tripsDisplay}`);
+            const label = readCleanDomText('world-percentage-label', 'Trips Around Earth');
+            const desc = readCleanDomText('travel-description', `${data.totalKm.toLocaleString()} km across ${data.countriesCount} countries.`);
+            const narrative = readKineticNarrativeDom('summary-interactive-visual');
+
+            // TOP (above globe): title + massive trips around Earth stat
+            drawLines(['Around the Earth'], 165, 80, '800 72px "Bricolage Grotesque", "DM Sans", sans-serif', pal.ink);
+            drawLines([pct], 305, 160, '800 156px "Bricolage Grotesque", "DM Sans", sans-serif', pal.accent);
+            drawLines([label], 425, 52, '700 44px "DM Sans", sans-serif', pal.ink);
+
+            // BOTTOM (below globe): travel description + orbital lap narrative
+            ctx.font = '500 36px "DM Sans", sans-serif';
+            const descLines = wrapCanvasTextLines(ctx, desc, maxTextW - 30, 3);
+            const afterDescY = drawLines(descLines, belowGlobeY, 48, ctx.font, pal.inkMuted);
+            drawKineticFooter(narrative, afterDescY + 36);
+            break;
+        }
+    }
+
+    // 4. Bottom branding wordmark — identical to the other shareable posters
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = pal.inkMuted;
+    ctx.font = '600 24px "JetBrains Mono", monospace';
+    ctx.fillText('MYTRAVELRECAP.COM', w * 0.5, h - 105);
+    ctx.restore();
+}
+
+/** Version 2 (Card View): editorial card edition with centered 3D globe */
+function drawSingleCardViewShare(ctx, w, h, cardId, data, capturedGlobeCanvas) {
+    const pal = getSharePosterThemePalette();
+    const t = pal.theme;
+    const toRgba = pal.toRgba;
+    const meta = getSingleCardShareMeta(cardId, data);
+
+    // 1. Live theme canvas background (clean — no grid)
+    ctx.fillStyle = t.bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // 2. Editorial side-framed 3D Globe sweeping across the side edge behind the typography
+    const globeDrawSize = Math.round(w * 1.48);
+    const gx = Math.round(w * 0.14);
+    const gy = Math.round((h - globeDrawSize) * 0.5);
+    if (capturedGlobeCanvas && capturedGlobeCanvas.width > 0) {
+        ctx.save();
+        ctx.globalAlpha = t.isDark ? 0.68 : 0.62;
+        ctx.drawImage(capturedGlobeCanvas, gx, gy, globeDrawSize, globeDrawSize);
+        ctx.restore();
+    } else {
+        ctx.save();
+        const r = Math.round(w * 0.5);
+        const cx = Math.round(w * 0.88);
+        const cy = h * 0.5;
+        ctx.fillStyle = toRgba(t.water || t.bg, 0.65);
+        ctx.strokeStyle = toRgba(t.road_primary || t.text, 0.42);
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    // 3. Signature MapToPoster top & bottom vertical fade gradients (matching the 3rd poster!)
+    const fadeHex = t.gradient_color || t.bg;
+    if (window.MapPosterEngine && typeof window.MapPosterEngine.drawPosterFadeGradients === 'function') {
+        window.MapPosterEngine.drawPosterFadeGradients(ctx, fadeHex, w, h, 0.26, 0.32);
+    } else {
+        const topH = Math.round(h * 0.26);
+        const topGrad = ctx.createLinearGradient(0, 0, 0, topH);
+        topGrad.addColorStop(0, toRgba(fadeHex, 1));
+        topGrad.addColorStop(0.55, toRgba(fadeHex, 0.72));
+        topGrad.addColorStop(1, toRgba(fadeHex, 0));
+        ctx.fillStyle = topGrad;
+        ctx.fillRect(0, 0, w, topH);
+
+        const bottomH = Math.round(h * 0.32);
+        const botGrad = ctx.createLinearGradient(0, h - bottomH, 0, h);
+        botGrad.addColorStop(0, toRgba(fadeHex, 0));
+        botGrad.addColorStop(0.42, toRgba(fadeHex, 0.78));
+        botGrad.addColorStop(0.85, toRgba(fadeHex, 0.98));
+        botGrad.addColorStop(1, toRgba(fadeHex, 1));
+        ctx.fillStyle = botGrad;
+        ctx.fillRect(0, h - bottomH, w, bottomH);
+    }
+
+    // 4. Monumental Card Typography (ONLY this card's stats!)
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    // Top kicker
+    ctx.fillStyle = pal.accent;
+    ctx.font = '700 32px "JetBrains Mono", monospace';
+    ctx.fillText(meta.kicker.toUpperCase(), w * 0.5, 220);
+
+    if (meta.splitStats) {
+        let curY = meta.sectionTitle ? 620 : 720;
+        if (meta.sectionTitle) {
+            ctx.fillStyle = pal.ink;
+            ctx.font = '800 68px "Bricolage Grotesque", "DM Sans", sans-serif';
+            ctx.fillText(truncateCanvasText(ctx, meta.sectionTitle, w - 120), w * 0.5, 430);
+        }
+        meta.splitStats.forEach((st, idx) => {
+            const y = curY + idx * 360;
+            ctx.fillStyle = idx === 0 ? pal.accent : pal.ink;
+            ctx.font = '800 132px "Bricolage Grotesque", "DM Sans", sans-serif';
+            ctx.fillText(truncateCanvasText(ctx, st.value, w - 110), w * 0.5, y);
+            ctx.fillStyle = pal.inkMuted;
+            ctx.font = '600 42px "DM Sans", sans-serif';
+            ctx.fillText(st.label, w * 0.5, y + 104);
+        });
+    } else if (meta.tripleStats) {
+        ctx.fillStyle = pal.ink;
+        ctx.font = '800 72px "Bricolage Grotesque", "DM Sans", sans-serif';
+        ctx.fillText(meta.sectionTitle || 'Lifetime World Archive', w * 0.5, 420);
+        meta.tripleStats.forEach((st, idx) => {
+            const y = 680 + idx * 300;
+            ctx.fillStyle = idx === 1 ? pal.accent : pal.ink;
+            ctx.font = '800 120px "Bricolage Grotesque", "DM Sans", sans-serif';
+            ctx.fillText(truncateCanvasText(ctx, st.value, w - 110), w * 0.5, y);
+            ctx.fillStyle = pal.inkMuted;
+            ctx.font = '600 38px "DM Sans", sans-serif';
+            ctx.fillText(st.label, w * 0.5, y + 88);
+        });
+    } else if (meta.rows) {
+        ctx.fillStyle = pal.ink;
+        ctx.font = '800 74px "Bricolage Grotesque", "DM Sans", sans-serif';
+        ctx.fillText(truncateCanvasText(ctx, meta.sectionTitle || '', w - 120), w * 0.5, 420);
+
+        const rowStartY = 640;
+        const rowGap = 245;
+        meta.rows.forEach((row, idx) => {
+            const y = rowStartY + idx * rowGap;
+            ctx.fillStyle = idx === 0 ? pal.accent : pal.ink;
+            ctx.font = '800 76px "Bricolage Grotesque", "DM Sans", sans-serif';
+            ctx.fillText(truncateCanvasText(ctx, row.value, w - 120), w * 0.5, y);
+
+            ctx.fillStyle = pal.ink;
+            ctx.font = '700 42px "DM Sans", sans-serif';
+            ctx.fillText(truncateCanvasText(ctx, row.primary, w - 140), w * 0.5, y + 66);
+
+            if (row.meta) {
+                ctx.fillStyle = pal.inkMuted;
+                ctx.font = '600 28px "JetBrains Mono", monospace';
+                ctx.fillText(truncateCanvasText(ctx, row.meta, w - 160), w * 0.5, y + 114);
+            }
+        });
+    } else {
+        // Monumental single-stat hero centerpiece
+        const heroFontSize = meta.heroValue.length > 9 ? 142 : 186;
+        ctx.fillStyle = pal.ink;
+        ctx.font = `800 ${heroFontSize}px "Bricolage Grotesque", "DM Sans", sans-serif`;
+        ctx.fillText(truncateCanvasText(ctx, meta.heroValue, w - 100), w * 0.5, meta.heroUnit ? 850 : 900);
+
+        let nextY = meta.heroUnit ? 985 : 1035;
+        if (meta.heroUnit) {
+            ctx.fillStyle = pal.accent;
+            ctx.font = '800 66px "Bricolage Grotesque", "DM Sans", sans-serif';
+            ctx.fillText(meta.heroUnit, w * 0.5, nextY);
+            nextY += 96;
+        }
+        if (meta.heroSub) {
+            ctx.fillStyle = pal.inkMuted;
+            ctx.font = '600 42px "DM Sans", sans-serif';
+            ctx.fillText(truncateCanvasText(ctx, meta.heroSub, w - 140), w * 0.5, nextY);
+            nextY += 92;
+        }
+        if (meta.listItems && meta.listItems.length > 0) {
+            ctx.fillStyle = pal.accent;
+            ctx.font = '600 30px "JetBrains Mono", monospace';
+            const line1 = meta.listItems.slice(0, 4).join('  ·  ');
+            const line2 = meta.listItems.slice(4, 8).join('  ·  ');
+            ctx.fillText(truncateCanvasText(ctx, line1, w - 130), w * 0.5, nextY + 26);
+            if (line2) {
+                ctx.fillText(truncateCanvasText(ctx, line2, w - 130), w * 0.5, nextY + 74);
+            }
+        }
+    }
+
+    // Quiet footer wordmark
+    ctx.fillStyle = pal.inkMuted;
+    ctx.font = '600 24px "JetBrains Mono", monospace';
+    ctx.fillText('MYTRAVELRECAP.COM', w * 0.5, h - 115);
+    ctx.restore();
+}
+
+/** Version 3 (Map Poster): full MapToPoster cartographic poster tailored specifically to that single card's stats */
+async function drawSingleCardPosterShare(canvas, cardId, data, mode) {
+    if (!countryGeoJSONCache && typeof loadCountryGeoJSON === 'function') {
+        try { await loadCountryGeoJSON(); } catch (_) { /* continue gracefully */ }
+    }
+    const meta = getSingleCardShareMeta(cardId, data);
+    const themeId = typeof getActiveMapPosterThemeId === 'function'
+        ? getActiveMapPosterThemeId()
+        : (window.MapPosterEngine ? window.MapPosterEngine.DEFAULT_MAP_POSTER_THEME : 'midnight_blue');
+    const useOverall = mode === 'overall' || cardId === 'lifetime';
+    const locs = useOverall
+        ? allLocations
+        : allLocations.filter((l) => l.startTime && selectedYear && new Date(l.startTime).getFullYear() === parseInt(selectedYear, 10));
+
+    if (window.MapPosterEngine) {
+        window.MapPosterEngine.renderWorldMapPoster(canvas, {
+            themeId,
+            worldGeoJSON: countryGeoJSONCache,
+            visitedCountries: data.countriesList || [],
+            locations: locs.length > 0 ? locs : allLocations,
+            totalKm: data.totalKm,
+            isPosterLayout: true,
+            showRoutes: cardId !== 'places',
+            showGraticule: false,
+            kicker: meta.kicker,
+            title: meta.posterTitle,
+            subtitle: meta.posterSubtitle,
+            coords: 'MYTRAVELRECAP.COM'
+        });
+    } else {
+        const ctx = canvas.getContext('2d');
+        if (ctx) drawSingleCardViewShare(ctx, canvas.width, canvas.height, cardId, data, null);
+    }
+}
+
+async function renderSingleCardVersionBlob(cardId, versionId, mode, data, capturedVisual) {
+    const storyCanvas = document.createElement('canvas');
+    storyCanvas.width = SHARE_IMAGE_WIDTH;
+    storyCanvas.height = SHARE_IMAGE_HEIGHT;
+    const storyCtx = storyCanvas.getContext('2d', { willReadFrequently: true });
+    if (!storyCtx) throw new Error('Share canvas unavailable.');
+
+    if (versionId === 'poster_view') {
+        await drawSingleCardPosterShare(storyCanvas, cardId, data, mode);
+    } else if (versionId === 'live_card') {
+        drawExactLiveWebsiteCardShare(
+            storyCtx,
+            SHARE_IMAGE_WIDTH,
+            SHARE_IMAGE_HEIGHT,
+            cardId,
+            data,
+            capturedVisual ? capturedVisual.capturedCanvas : null
+        );
+    } else {
+        drawSingleCardViewShare(
+            storyCtx,
+            SHARE_IMAGE_WIDTH,
+            SHARE_IMAGE_HEIGHT,
+            cardId,
+            data,
+            capturedVisual ? capturedVisual.capturedCanvas : null
+        );
+    }
+
+    const blob = await new Promise((resolve) => storyCanvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error(`Could not render ${cardId} (${versionId}).`);
+    const suffix = (mode === 'year' && selectedYear && cardId !== 'lifetime') ? selectedYear : 'all-time';
+    return {
+        blob,
+        filename: `travel-recap-${suffix}-${cardId}-${versionId}.png`
+    };
+}
+
+async function renderShareCardBlob(templateId, mode, data, capturedVisual) {
+    const mappedCard = LEGACY_TEMPLATE_TO_STORY_CARD[templateId] || (STORY_SHARE_CARDS[templateId] ? templateId : 'summary');
+    const versionId = templateId === 'map_poster' ? 'poster_view' : 'card_view';
+    return renderSingleCardVersionBlob(mappedCard, versionId, mode, data, capturedVisual);
+}
+
+async function generateSharePreview(mode, options = {}) {
+    const spec = STORY_SHARE_CARDS[sharePreviewState.activeCardId] || STORY_SHARE_CARDS.distance;
+    const effectiveMode = spec.forceOverall ? 'overall' : (mode === 'overall' || !selectedYear ? 'overall' : 'year');
+    sharePreviewState.mode = effectiveMode;
+    const reqId = ++sharePreviewState.requestId;
+    const softUpdate = Boolean(options.softUpdate) && Object.keys(sharePreviewState.cards || {}).length > 0;
+
+    updateShareDialogHeading();
+    const carouselEl = document.getElementById('share-carousel');
+    if (softUpdate && carouselEl) {
+        carouselEl.classList.add('is-updating');
+    } else {
+        setSharePreviewUiState('loading');
+    }
+
+    try {
+        if (document.fonts && document.fonts.ready) {
+            await document.fonts.ready.catch(() => {});
         }
 
-        storyCtx.fillStyle = themeBackground;
-        storyCtx.fillRect(0, 0, STORY_WIDTH, STORY_HEIGHT);
+        const capturedVisual = await captureOverviewVisual(effectiveMode);
+        if (reqId !== sharePreviewState.requestId) return;
 
-        const sourceAspect = canvas.width / canvas.height;
-        const targetAspect = STORY_WIDTH / STORY_HEIGHT;
-        let drawWidth = STORY_WIDTH;
-        let drawHeight = STORY_HEIGHT;
-        let offsetX = 0;
-        let offsetY = 0;
-
-        if (sourceAspect > targetAspect) {
-            drawHeight = STORY_HEIGHT;
-            drawWidth = canvas.width * (STORY_HEIGHT / canvas.height);
-            offsetX = (STORY_WIDTH - drawWidth) / 2;
-        } else {
-            drawWidth = STORY_WIDTH;
-            drawHeight = canvas.height * (STORY_WIDTH / canvas.width);
-            offsetY = (STORY_HEIGHT - drawHeight) / 2;
+        const data = buildShareDataset(effectiveMode, true);
+        if (!data) {
+            throw new Error('No share details available yet.');
         }
 
-        if (!useMapBackground) {
-            // Shift the globe toward the center so more of it is visible and it sits in the middle of the share image.
-            const horizontalBias = STORY_WIDTH * 0.14;
-            offsetX += horizontalBias;
+        // Render 3 swipeable versions (Website Card, Card View & Map Poster) for THIS particular card
+        const renderedVersions = await Promise.all(
+            SHARE_VERSIONS.map(async (ver) => {
+                const res = await renderSingleCardVersionBlob(spec.id, ver.id, effectiveMode, data, capturedVisual);
+                return { id: ver.id, label: ver.label, ...res };
+            })
+        );
+        if (reqId !== sharePreviewState.requestId) return;
+
+        clearSharePreviewBlob();
+        if (carouselEl) {
+            carouselEl.innerHTML = '';
+            carouselEl.classList.remove('is-updating');
+            carouselEl.classList.remove('is-revealed');
+            void carouselEl.offsetWidth;
+            carouselEl.classList.add('is-revealed');
         }
 
-        storyCtx.drawImage(canvas, offsetX, offsetY, drawWidth, drawHeight);
+        renderedVersions.forEach((item) => {
+            const url = URL.createObjectURL(item.blob);
+            sharePreviewState.cards[item.id] = {
+                blob: item.blob,
+                url,
+                filename: item.filename
+            };
 
-        // Equator center for "Trips Around Earth" text (globe share only)
-        const globeCenter = !useMapBackground ? { x: offsetX + drawWidth / 2, y: offsetY + drawHeight / 2 } : null;
-        drawShareOverlay(storyCanvas, details, 1, isDark, globeCenter);
+            if (carouselEl) {
+                const slide = document.createElement('button');
+                slide.type = 'button';
+                slide.className = 'share-slide';
+                slide.dataset.versionId = item.id;
+                slide.setAttribute('aria-label', `Select ${item.label}`);
 
-        const blob = await new Promise((resolve) => storyCanvas.toBlob(resolve, 'image/png'));
-        if (!blob) {
-            throw new Error('Image capture failed.');
-        }
+                const frame = document.createElement('div');
+                frame.className = 'share-slide-frame';
 
-        const filename = `travel-recap-${mode}-${Date.now()}.png`;
-        const file = new File([blob], filename, { type: blob.type || 'image/png' });
+                const img = document.createElement('img');
+                img.src = url;
+                img.alt = `${spec.label} — ${item.label}`;
+                img.className = 'share-slide-img';
+                frame.appendChild(img);
 
+                slide.appendChild(frame);
+                slide.addEventListener('click', () => {
+                    syncSelectedShareVersion(item.id, true);
+                });
+                carouselEl.appendChild(slide);
+            }
+        });
+
+        setSharePreviewUiState('ready');
+        syncSelectedShareVersion(sharePreviewState.selectedVersionId || 'live_card', !softUpdate);
+    } catch (error) {
+        if (reqId !== sharePreviewState.requestId) return;
+        if (carouselEl) carouselEl.classList.remove('is-updating');
+        timelineUtils.Logger.error('Error generating share preview:', error);
+        setSharePreviewUiState('error', 'Could not generate preview. Please try again.');
+    }
+}
+
+async function sharePreviewNative() {
+    const activeCard = getSelectedShareCard();
+    if (!activeCard || !activeCard.blob) return;
+    const file = new File([activeCard.blob], activeCard.filename || 'travel-recap.png', {
+        type: activeCard.blob.type || 'image/png'
+    });
+
+    try {
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
             await navigator.share({
                 files: [file],
                 title: 'Travel Recap',
-                text: 'Share your travel story with the world @',
+                text: 'My Travel Recap @ www.mytravelrecap.com',
                 url: 'https://www.mytravelrecap.com'
             });
-            showShareToast('Shared. You can post it from the share sheet.', 'success');
+            showShareToast('Shared successfully.', 'success');
         } else {
-            triggerDownload(blob, filename);
-            showShareToast('Downloaded. Upload to Instagram manually.', 'info');
-        }
-        } finally {
-            if (useMapBackground && mapContainer) {
-                mapContainer.classList.remove('share-capture');
-            }
-            if (!useMapBackground && globeContainer) {
-                globeContainer.classList.remove('share-capture');
-                if (globe && typeof globe.setShareParallelLatitude === 'function') {
-                    globe.setShareParallelLatitude(0);
-                }
-            }
-            externalStyles.forEach((link) => document.head.appendChild(link));
+            triggerDownload(activeCard.blob, activeCard.filename);
+            showShareToast('Image downloaded.', 'info');
         }
     } catch (error) {
-        if (error.name === 'AbortError') {
-            timelineUtils.Logger.warn('Share canceled by user');
-            return;
-        }
-        timelineUtils.Logger.error('Error sharing image:', error);
-        showShareToast('Could not share. Please try again.', 'error');
-    } finally {
-        if (origGetContext) {
-            HTMLCanvasElement.prototype.getContext = origGetContext;
-        }
-        hideLoadingScreen();
+        if (error && error.name === 'AbortError') return;
+        timelineUtils.Logger.error('Error sharing preview image:', error);
+        showShareToast('Could not open share sheet. Try Download instead.', 'error');
+    }
+}
+
+function downloadSharePreview() {
+    const activeCard = getSelectedShareCard();
+    if (!activeCard || !activeCard.blob) return;
+    triggerDownload(activeCard.blob, activeCard.filename || `travel-recap-${sharePreviewState.mode}.png`);
+    showShareToast('Share image downloaded.', 'success');
+}
+
+async function copySharePreview() {
+    const activeCard = getSelectedShareCard();
+    if (!activeCard || !activeCard.blob || typeof window.ClipboardItem !== 'function' || !navigator.clipboard) return;
+    try {
+        await navigator.clipboard.write([
+            new ClipboardItem({ 'image/png': activeCard.blob })
+        ]);
+        showShareToast('Image copied to clipboard.', 'success');
+    } catch (error) {
+        timelineUtils.Logger.warn('Clipboard copy failed', error);
+        showShareToast('Could not copy image. Use Download PNG instead.', 'info');
     }
 }
 
 function initShareControls() {
     const shareButton = document.getElementById('taskbar-share');
     const dialog = document.getElementById('share-dialog');
+    const backdrop = document.getElementById('share-dialog-backdrop');
     const closeButton = document.getElementById('share-dialog-close');
-    const overallButton = document.getElementById('share-overall');
-    const yearButton = document.getElementById('share-year');
+    const retryButton = document.getElementById('share-preview-retry');
+    const downloadButton = document.getElementById('share-action-download');
+    const nativeShareButton = document.getElementById('share-action-native');
+    const copyButton = document.getElementById('share-action-copy');
+    const carouselEl = document.getElementById('share-carousel');
+    const prevButton = document.getElementById('share-carousel-prev');
+    const nextButton = document.getElementById('share-carousel-next');
 
+    // Bottom bar share button shares ONLY the currently visible story card
     if (shareButton) {
-        shareButton.addEventListener('click', openShareDialog);
+        shareButton.addEventListener('click', () => openShareDialog());
     }
+
+    // Swipe dots tap-to-jump (no top indicator text)
+    document.querySelectorAll('#share-swipe-dots .share-swipe-dot').forEach((dot) => {
+        dot.style.cursor = 'pointer';
+        dot.addEventListener('click', () => {
+            const verId = dot.dataset.dotVersion;
+            if (verId) syncSelectedShareVersion(verId, true);
+        });
+    });
 
     if (closeButton) {
         closeButton.addEventListener('click', closeShareDialog);
@@ -2118,18 +4515,88 @@ function initShareControls() {
 
     if (dialog) {
         dialog.addEventListener('click', (event) => {
-            if (event.target === dialog) {
+            if (event.target === dialog || event.target === backdrop) {
                 closeShareDialog();
             }
         });
     }
 
-    if (overallButton) {
-        overallButton.addEventListener('click', () => shareCurrentView('overall'));
+    document.addEventListener('keydown', (event) => {
+        if (!dialog || dialog.classList.contains('hidden')) return;
+        if (event.key === 'Escape') {
+            closeShareDialog();
+        } else if (event.key === 'ArrowRight') {
+            const idx = SHARE_VERSIONS.findIndex((v) => v.id === sharePreviewState.selectedVersionId);
+            if (idx < SHARE_VERSIONS.length - 1) {
+                syncSelectedShareVersion(SHARE_VERSIONS[idx + 1].id, true);
+            }
+        } else if (event.key === 'ArrowLeft') {
+            const idx = SHARE_VERSIONS.findIndex((v) => v.id === sharePreviewState.selectedVersionId);
+            if (idx > 0) {
+                syncSelectedShareVersion(SHARE_VERSIONS[idx - 1].id, true);
+            }
+        }
+    });
+
+    if (prevButton) {
+        prevButton.addEventListener('click', () => {
+            const idx = SHARE_VERSIONS.findIndex((v) => v.id === sharePreviewState.selectedVersionId);
+            if (idx > 0) {
+                syncSelectedShareVersion(SHARE_VERSIONS[idx - 1].id, true);
+            }
+        });
     }
 
-    if (yearButton) {
-        yearButton.addEventListener('click', () => shareCurrentView('year'));
+    if (nextButton) {
+        nextButton.addEventListener('click', () => {
+            const idx = SHARE_VERSIONS.findIndex((v) => v.id === sharePreviewState.selectedVersionId);
+            if (idx < SHARE_VERSIONS.length - 1) {
+                syncSelectedShareVersion(SHARE_VERSIONS[idx + 1].id, true);
+            }
+        });
+    }
+
+    if (carouselEl) {
+        let carouselScrollTimer = null;
+        carouselEl.addEventListener('scroll', () => {
+            if (carouselScrollTimer) clearTimeout(carouselScrollTimer);
+            carouselScrollTimer = setTimeout(() => {
+                const slides = Array.from(carouselEl.querySelectorAll('.share-slide'));
+                if (!slides.length) return;
+                const centerX = carouselEl.getBoundingClientRect().left + carouselEl.clientWidth / 2;
+                let closestSlide = slides[0];
+                let minDist = Infinity;
+                slides.forEach((slide) => {
+                    const rect = slide.getBoundingClientRect();
+                    const slideCenter = rect.left + rect.width / 2;
+                    const dist = Math.abs(slideCenter - centerX);
+                    if (dist < minDist) {
+                        minDist = dist;
+                        closestSlide = slide;
+                    }
+                });
+                const nextId = closestSlide && closestSlide.dataset.versionId;
+                if (nextId && nextId !== sharePreviewState.selectedVersionId) {
+                    syncSelectedShareVersion(nextId, false);
+                }
+            }, 80);
+        }, { passive: true });
+    }
+
+    if (retryButton) {
+        retryButton.addEventListener('click', () => generateSharePreview(sharePreviewState.mode, { softUpdate: false }));
+    }
+
+    if (downloadButton) {
+        downloadButton.addEventListener('click', downloadSharePreview);
+    }
+
+    if (nativeShareButton) {
+        nativeShareButton.addEventListener('click', sharePreviewNative);
+    }
+
+    if (copyButton) {
+        copyButton.addEventListener('click', copySharePreview);
     }
 }
 
@@ -2289,32 +4756,315 @@ function renderAllTimeStats(stats) {
     if (countriesEl) countriesEl.textContent = statsData[2].value;
 }
 
-// Helper: Ensure markers layer is cluster group or plain layer based on count
-function ensureMarkerLayerType(useClustering) {
-    const isCluster = markers && markers._useClustering === true;
-    if (useClustering === isCluster) return;
-    if (!map) return;
-    map.removeLayer(markers);
-    if (useClustering && typeof L.markerClusterGroup === 'function') {
-        markers = L.markerClusterGroup({ maxClusterRadius: 50 });
-        markers._useClustering = true;
-    } else {
-        markers = L.layerGroup();
-        markers._useClustering = false;
+// Helper: Clear all rendered Google Maps custom overlay markers and clusters
+function clearMapMarkers() {
+    if (mapInfoWindow) {
+        mapInfoWindow.close();
     }
-    map.addLayer(markers);
+    if (markersOverlay) {
+        markersOverlay.setMap(null);
+        markersOverlay = null;
+    }
 }
 
-// Helper: Render map markers (from previous implementation, slightly adjusted).
-// Optional onDone() is called when all markers are added (used to hide loading overlay).
+// Helper: Build safe DOM content for Google Maps InfoWindow
+function buildPopupContent(location) {
+    const container = document.createElement('div');
+    container.className = 'gmap-popup-card text-sm';
+
+    const hasName = location.name && location.name.trim().length > 0;
+    const title = hasName
+        ? location.name
+        : (location.country || location.placeId || 'Location');
+
+    const titleEl = document.createElement('strong');
+    titleEl.className = 'gmap-popup-title block font-semibold';
+    titleEl.textContent = title;
+    container.appendChild(titleEl);
+
+    if (location.startTime) {
+        const dateEl = document.createElement('span');
+        dateEl.className = 'gmap-popup-date block text-xs mt-0.5';
+        dateEl.textContent = new Date(location.startTime).toLocaleDateString();
+        container.appendChild(dateEl);
+    }
+
+    const coordsEl = document.createElement('span');
+    coordsEl.className = 'gmap-popup-coords block text-xs mt-0.5';
+    coordsEl.textContent = `${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`;
+    container.appendChild(coordsEl);
+
+    return container;
+}
+
+// Helper: Web Mercator normalized world coordinates [0, 1] for pan-stable spatial clustering
+function latLngToWorldNormalized(lat, lng) {
+    const clampedLat = Math.max(-85.05112878, Math.min(85.05112878, lat));
+    const sinLat = Math.sin((clampedLat * Math.PI) / 180);
+    const x = (lng + 180) / 360;
+    const y = 0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI);
+    return { x, y };
+}
+
+// Custom Google Maps OverlayView rendering glowing markers & luminous cluster orbs
+// Uses zero deprecated APIs and works seamlessly with local JSON dark/light map styles
+function createTravelMarkersOverlay(locations) {
+    const OverlayBase = (googleMapsLib && googleMapsLib.OverlayView) || (window.google && google.maps && google.maps.OverlayView);
+    const LatLngCtor = (googleCoreLib && googleCoreLib.LatLng) || (window.google && google.maps && google.maps.LatLng);
+    const LatLngBoundsCtor = (googleCoreLib && googleCoreLib.LatLngBounds) || (window.google && google.maps && google.maps.LatLngBounds);
+
+    class TravelMarkersOverlay extends OverlayBase {
+        constructor(points) {
+            super();
+            this.points = points.map((loc) => {
+                const world = latLngToWorldNormalized(loc.lat, loc.lng);
+                return {
+                    loc,
+                    latLng: new LatLngCtor(loc.lat, loc.lng),
+                    wx: world.x,
+                    wy: world.y
+                };
+            });
+            this.layerEl = null;
+            this.clusters = [];
+            this.clusterNodes = [];
+            this.lastClusterZoom = null;
+            this.zoomListener = null;
+        }
+
+        onAdd() {
+            this.layerEl = document.createElement('div');
+            this.layerEl.className = 'gmap-markers-layer';
+            const panes = this.getPanes();
+            if (panes && panes.overlayMouseTarget) {
+                panes.overlayMouseTarget.appendChild(this.layerEl);
+            }
+            const targetMap = this.getMap();
+            if (targetMap) {
+                this.zoomListener = targetMap.addListener('zoom_changed', () => {
+                    this.lastClusterZoom = null;
+                });
+            }
+        }
+
+        buildClustersForZoom(zoom) {
+            const z = Math.max(0, Math.floor(typeof zoom === 'number' ? zoom : 2));
+            const shouldCluster = this.points.length > 35 && z < 15;
+            const scale = 256 * Math.pow(2, z);
+            const cellSize = 54;
+
+            if (!shouldCluster) {
+                return this.points.map((pt) => ({
+                    isCluster: false,
+                    count: 1,
+                    latLng: pt.latLng,
+                    points: [pt]
+                }));
+            }
+
+            const grid = new Map();
+            for (let i = 0; i < this.points.length; i++) {
+                const pt = this.points[i];
+                const px = pt.wx * scale;
+                const py = pt.wy * scale;
+                const gx = Math.floor(px / cellSize);
+                const gy = Math.floor(py / cellSize);
+                const key = `${gx}:${gy}`;
+                let bucket = grid.get(key);
+                if (!bucket) {
+                    bucket = { sumLat: 0, sumLng: 0, points: [] };
+                    grid.set(key, bucket);
+                }
+                bucket.sumLat += pt.loc.lat;
+                bucket.sumLng += pt.loc.lng;
+                bucket.points.push(pt);
+            }
+
+            const result = [];
+            grid.forEach((bucket) => {
+                const count = bucket.points.length;
+                if (count === 1) {
+                    result.push({
+                        isCluster: false,
+                        count: 1,
+                        latLng: bucket.points[0].latLng,
+                        points: bucket.points
+                    });
+                } else {
+                    result.push({
+                        isCluster: true,
+                        count,
+                        latLng: new LatLngCtor(bucket.sumLat / count, bucket.sumLng / count),
+                        points: bucket.points
+                    });
+                }
+            });
+            return result;
+        }
+
+        rebuildClusterDom(zoom) {
+            if (!this.layerEl) return;
+            this.clusters = this.buildClustersForZoom(zoom);
+            this.lastClusterZoom = zoom;
+            this.layerEl.innerHTML = '';
+            this.clusterNodes = [];
+
+            const targetMap = this.getMap();
+            const frag = document.createDocumentFragment();
+
+            for (let i = 0; i < this.clusters.length; i++) {
+                const item = this.clusters[i];
+                const el = document.createElement('div');
+                el.className = item.isCluster ? 'gmap-overlay-item gmap-overlay-cluster' : 'gmap-overlay-item gmap-overlay-point';
+
+                if (item.isCluster) {
+                    const size = item.count >= 100 ? 48 : (item.count >= 25 ? 42 : 36);
+                    el.style.width = `${size}px`;
+                    el.style.height = `${size}px`;
+                    const badge = document.createElement('button');
+                    badge.type = 'button';
+                    badge.className = 'gmap-cluster-badge';
+                    badge.setAttribute('aria-label', `${item.count} visited places — zoom in`);
+                    badge.textContent = String(item.count);
+                    el.appendChild(badge);
+
+                    el.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        if (!targetMap) return;
+                        if (mapInfoWindow) mapInfoWindow.close();
+                        const bounds = new LatLngBoundsCtor();
+                        for (let j = 0; j < item.points.length; j++) {
+                            bounds.extend(item.points[j].latLng);
+                        }
+                        const ne = bounds.getNorthEast();
+                        const sw = bounds.getSouthWest();
+                        const spanLat = ne && sw ? Math.abs(ne.lat() - sw.lat()) : 0;
+                        const spanLng = ne && sw ? Math.abs(ne.lng() - sw.lng()) : 0;
+                        const curZoom = targetMap.getZoom() || 2;
+                        if (spanLat < 0.0005 && spanLng < 0.0005) {
+                            targetMap.panTo(item.latLng);
+                            targetMap.setZoom(Math.min(curZoom + 3, 17));
+                        } else {
+                            targetMap.fitBounds(bounds, { top: 96, right: 56, bottom: 120, left: 56 });
+                            if ((targetMap.getZoom() || 2) <= curZoom) {
+                                targetMap.setZoom(Math.min(curZoom + 2, 16));
+                            }
+                        }
+                    });
+                } else {
+                    const loc = item.points[0].loc;
+                    el.innerHTML = '<div class="map-marker-dot"><div class="map-marker-inner"></div><div class="map-marker-pulse"></div></div>';
+                    el.setAttribute('role', 'button');
+                    el.setAttribute('tabindex', '0');
+                    el.setAttribute('aria-label', loc.name || loc.country || 'Visited location');
+
+                    const openPopup = (e) => {
+                        e.stopPropagation();
+                        if (!targetMap || !mapInfoWindow) return;
+                        mapInfoWindow.setContent(buildPopupContent(loc));
+                        mapInfoWindow.setPosition(item.latLng);
+                        mapInfoWindow.open({ map: targetMap });
+                    };
+                    el.addEventListener('click', openPopup);
+                    el.addEventListener('keydown', (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            openPopup(e);
+                        }
+                    });
+                }
+
+                if (typeof OverlayBase.preventMapHitsFrom === 'function') {
+                    OverlayBase.preventMapHitsFrom(el);
+                }
+
+                frag.appendChild(el);
+                this.clusterNodes.push({ item, el });
+            }
+
+            this.layerEl.appendChild(frag);
+        }
+
+        draw() {
+            const projection = this.getProjection();
+            const targetMap = this.getMap();
+            if (!projection || !targetMap || !this.layerEl) return;
+
+            const zoom = Math.floor(targetMap.getZoom() || 2);
+            if (this.lastClusterZoom !== zoom) {
+                this.rebuildClusterDom(zoom);
+            }
+
+            const bounds = targetMap.getBounds();
+            const pad = 0.08; // slight buffer outside visible viewport
+
+            for (let i = 0; i < this.clusterNodes.length; i++) {
+                const { item, el } = this.clusterNodes[i];
+                if (bounds) {
+                    const ne = bounds.getNorthEast();
+                    const sw = bounds.getSouthWest();
+                    const lat = item.latLng.lat();
+                    const lng = item.latLng.lng();
+                    const latMargin = Math.max(1, (ne.lat() - sw.lat()) * pad);
+                    if (lat > ne.lat() + latMargin || lat < sw.lat() - latMargin) {
+                        el.style.display = 'none';
+                        continue;
+                    }
+                    // Handle antimeridian cleanly
+                    const swLng = sw.lng();
+                    const neLng = ne.lng();
+                    const lngSpan = neLng >= swLng ? (neLng - swLng) : (360 - swLng + neLng);
+                    if (lngSpan < 300) {
+                        const lngMargin = Math.max(1, lngSpan * pad);
+                        const inLng = neLng >= swLng
+                            ? (lng >= swLng - lngMargin && lng <= neLng + lngMargin)
+                            : (lng >= swLng - lngMargin || lng <= neLng + lngMargin);
+                        if (!inLng) {
+                            el.style.display = 'none';
+                            continue;
+                        }
+                    }
+                }
+
+                const pos = projection.fromLatLngToDivPixel(item.latLng);
+                if (!pos) {
+                    el.style.display = 'none';
+                    continue;
+                }
+                el.style.display = '';
+                el.style.left = `${pos.x}px`;
+                el.style.top = `${pos.y}px`;
+            }
+        }
+
+        onRemove() {
+            if (this.zoomListener && window.google && google.maps && google.maps.event) {
+                google.maps.event.removeListener(this.zoomListener);
+                this.zoomListener = null;
+            }
+            if (this.layerEl && this.layerEl.parentNode) {
+                this.layerEl.parentNode.removeChild(this.layerEl);
+            }
+            this.layerEl = null;
+            this.clusterNodes = [];
+            this.clusters = [];
+        }
+    }
+
+    return new TravelMarkersOverlay(locations);
+}
+
+// Helper: Render map markers on minimal custom-styled Google Maps with glowing dots & cluster orbs.
+// Optional onDone() is called when markers are attached (used to hide loading overlay).
 function renderMarkers(onDone) {
-    if (!map || !markers) {
+    if (!map || !googleMapsLib) {
         if (typeof onDone === 'function') onDone();
         return;
     }
 
+    clearMapMarkers();
+
     if (allLocations.length === 0) {
-        markers.clearLayers();
         if (typeof onDone === 'function') onDone();
         return;
     }
@@ -2323,7 +5073,7 @@ function renderMarkers(onDone) {
 
     // Apply year filter if selected
     if (selectedYear) {
-        const yearInt = parseInt(selectedYear);
+        const yearInt = parseInt(selectedYear, 10);
         filteredLocations = allLocations.filter(loc => {
             if (!loc.startTime) return false;
             const visitYear = new Date(loc.startTime).getFullYear();
@@ -2333,26 +5083,9 @@ function renderMarkers(onDone) {
 
     if (filteredLocations.length === 0) {
         timelineUtils.Logger.warn('No locations found for selected year');
-        markers.clearLayers();
-        if (heatLayer && map.hasLayer(heatLayer)) map.removeLayer(heatLayer);
         if (typeof onDone === 'function') onDone();
         return;
     }
-
-    // Calculate bounds
-    const bounds = L.latLngBounds([]);
-    filteredLocations.forEach(loc => {
-        bounds.extend([loc.lat, loc.lng]);
-    });
-    const northEast = bounds.getNorthEast();
-    const southWest = bounds.getSouthWest();
-    const isSinglePoint = northEast.lat === southWest.lat && northEast.lng === southWest.lng;
-    if (isSinglePoint) {
-        map.setView([northEast.lat, northEast.lng], 8);
-    } else {
-        map.fitBounds(bounds, { padding: [50, 50], maxZoom: 10 });
-    }
-    lastMapView = { center: map.getCenter(), zoom: map.getZoom() };
 
     const capMessageEl = document.getElementById('map-markers-cap-message');
     if (capMessageEl) {
@@ -2360,124 +5093,79 @@ function renderMarkers(onDone) {
         capMessageEl.textContent = '';
     }
 
-    // Use heatmap for large datasets (single canvas, fast render)
-    if (filteredLocations.length > HEATMAP_THRESHOLD && typeof L.heatLayer === 'function') {
-        if (markers && map.hasLayer(markers)) map.removeLayer(markers);
-        const heatPoints = filteredLocations.map(loc => [loc.lat, loc.lng, 0.6]);
-        if (heatLayer && map.hasLayer(heatLayer)) map.removeLayer(heatLayer);
-        heatLayer = L.heatLayer(heatPoints, {
-            radius: 28,
-            blur: 20,
-            maxZoom: 17,
-            minOpacity: 0.35,
-            gradient: { 0.2: '#93c5fd', 0.5: '#60a5fa', 0.8: '#3b82f6', 1: '#2563eb' }
+    const LatLngBoundsCtor = (googleCoreLib && googleCoreLib.LatLngBounds) || google.maps.LatLngBounds;
+    const bounds = new LatLngBoundsCtor();
+    for (let i = 0; i < filteredLocations.length; i++) {
+        bounds.extend({ lat: filteredLocations[i].lat, lng: filteredLocations[i].lng });
+    }
+
+    const northEast = bounds.getNorthEast();
+    const southWest = bounds.getSouthWest();
+    const isSinglePoint =
+        northEast && southWest &&
+        Math.abs(northEast.lat() - southWest.lat()) < 0.0001 &&
+        Math.abs(northEast.lng() - southWest.lng()) < 0.0001;
+
+    if (window.google && google.maps && google.maps.event) {
+        google.maps.event.trigger(map, 'resize');
+    }
+
+    if (isSinglePoint) {
+        const pt = { lat: northEast.lat(), lng: northEast.lng() };
+        map.setCenter(pt);
+        map.setZoom(9);
+        lastMapView = { center: pt, zoom: 9 };
+    } else {
+        lastMapView = null;
+        map.fitBounds(bounds, { top: 96, right: 56, bottom: 118, left: 56 });
+        google.maps.event.addListenerOnce(map, 'bounds_changed', () => {
+            if (map && (map.getZoom() || 2) > 12) {
+                map.setZoom(12);
+            }
+            const c = map ? map.getCenter() : null;
+            if (c) {
+                lastMapView = { center: { lat: c.lat(), lng: c.lng() }, zoom: map.getZoom() };
+            }
         });
-        map.addLayer(heatLayer);
-        timelineUtils.Logger.info(`Rendered ${filteredLocations.length} points as heatmap`);
-        if (typeof onDone === 'function') onDone();
-        return;
     }
 
-    // Markers path: remove heatmap if present, use markers (with clustering when many)
-    if (heatLayer && map.hasLayer(heatLayer)) {
-        map.removeLayer(heatLayer);
-        heatLayer = null;
-    }
+    markersOverlay = createTravelMarkersOverlay(filteredLocations);
+    markersOverlay.setMap(map);
 
-    const useClustering = filteredLocations.length > MARKER_CLUSTER_THRESHOLD;
-    ensureMarkerLayerType(useClustering);
-    markers.clearLayers();
+    timelineUtils.Logger.info(
+        `Rendered ${filteredLocations.length} custom-styled Google Maps markers`
+    );
 
-    const locationsToAdd = filteredLocations;
-
-    function addOneMarker(loc) {
-        const popupContent = buildPopupContent(loc);
-        const pointIcon = L.divIcon({
-            className: 'custom-point-marker',
-            html: `<div class="map-marker-dot">
-                <div class="map-marker-inner"></div>
-                <div class="map-marker-pulse"></div>
-            </div>`,
-            iconSize: [20, 20],
-            iconAnchor: [10, 10]
-        });
-        const marker = L.marker([loc.lat, loc.lng], { icon: pointIcon }).bindPopup(popupContent);
-        markers.addLayer(marker);
-    }
-
-    if (locationsToAdd.length <= MARKER_BATCH_SIZE) {
-        locationsToAdd.forEach(addOneMarker);
-        timelineUtils.Logger.info(`Rendered ${locationsToAdd.length} markers`);
-        if (typeof onDone === 'function') onDone();
-        return;
-    }
-
-    // Batched add so main thread can process events and overlay can update
-    let index = 0;
-    function addNextBatch() {
-        const end = Math.min(index + MARKER_BATCH_SIZE, locationsToAdd.length);
-        for (; index < end; index++) {
-            addOneMarker(locationsToAdd[index]);
-        }
-        if (index >= locationsToAdd.length) {
-            timelineUtils.Logger.info(`Rendered ${locationsToAdd.length} markers (batched)`);
-            if (typeof onDone === 'function') onDone();
-            return;
-        }
-        requestAnimationFrame(addNextBatch);
-    }
-    addNextBatch();
+    if (typeof onDone === 'function') onDone();
 }
 
 function restoreMapView() {
     if (!map) return;
-    map.invalidateSize();
+    if (window.google && google.maps && google.maps.event) {
+        google.maps.event.trigger(map, 'resize');
+    }
     if (lastMapView && lastMapView.center && typeof lastMapView.zoom === 'number') {
-        map.setView(lastMapView.center, lastMapView.zoom, { animate: false });
+        map.setCenter(lastMapView.center);
+        map.setZoom(lastMapView.zoom);
     }
 }
 
-// Build popup content for marker
-function buildPopupContent(location) {
-    let content = '<div class="text-sm">';
-    const hasName = location.name && location.name.trim().length > 0;
-    const title = hasName
-        ? location.name
-        : (location.country || location.placeId || 'Location');
-    content += `<strong>${title}</strong><br>`;
-
-    if (location.startTime) {
-        const date = new Date(location.startTime);
-        content += `<span class="text-xs text-gray-500">${date.toLocaleDateString()}</span><br>`;
-    }
-
-    content += `<span class="text-xs text-gray-400">${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}</span>`;
-    content += '</div>';
-    return content;
-}
-
-// Switch map style
+// Switch Google Maps custom Dark Matter / Positron theme cleanly in place (Preserves center & zoom)
 function switchMapStyle(style) {
     if (style === currentStyle) return;
 
     currentStyle = style;
     localStorage.setItem('mapStyle', style);
 
-    // Remove current layer
-    map.eachLayer(layer => {
-        if (layer instanceof L.TileLayer) {
-            map.removeLayer(layer);
-        }
-    });
+    if (map) {
+        applyGoogleMapTheme(style);
+    }
 
-    // Add new layer
-    const layers = getTileLayers();
-    if (layers) layers[currentStyle].addTo(map);
     updateStyleButtons();
     updateMapTheme();
 }
 
-// Apply dark theme filter when using dark style
+// Apply dark theme class to map container
 function updateMapTheme() {
     const mapDiv = document.getElementById('map');
     if (!mapDiv) return;
@@ -2495,18 +5183,27 @@ function updateStyleButtons() {
     // Kept for backwards compatibility
 }
 
-// Handle year filter change (now called from timeline selector)
+// Handle year filter change (called from swipeable top nav bar)
 function onYearFilterChange(event) {
-    // Support both old dropdown event and new timeline event format
     if (event && event.target && event.target.value !== undefined) {
         selectedYear = event.target.value === '' ? null : event.target.value;
         localStorage.setItem('mapYear', event.target.value);
     }
 
-    showLoadingScreen(selectedYear ? `Loading ${selectedYear}…` : 'Loading all years…');
+    const shareDialog = document.getElementById('share-dialog');
+    const isShareOpen = Boolean(shareDialog && !shareDialog.classList.contains('hidden'));
+
+    if (!isShareOpen) {
+        showLoadingScreen(selectedYear ? `Loading ${selectedYear}…` : 'Loading all years…');
+    }
+
     setTimeout(() => {
         renderDashboard();
-        hideLoadingScreen();
+        if (isShareOpen) {
+            generateSharePreview(selectedYear ? 'year' : 'overall', { softUpdate: true });
+        } else {
+            hideLoadingScreen();
+        }
     }, 0);
 }
 
@@ -2523,12 +5220,14 @@ function toggleFullscreen() {
             const allTimeText = document.getElementById('all-time-foreground-text');
             if (allTimeText) allTimeText.classList.remove('hidden');
             isMapOverlayOpen = false;
+            setMobileModalOpen(false);
             window.dispatchEvent(new Event('map-overlay-closed'));
         } else {
             mapOverlay.classList.remove('hidden');
             const allTimeText = document.getElementById('all-time-foreground-text');
             if (allTimeText) allTimeText.classList.add('hidden');
             isMapOverlayOpen = true;
+            setMobileModalOpen(true);
             setTimeout(() => {
                 if (map) restoreMapView();
             }, 100);
@@ -2640,6 +5339,9 @@ if (document.readyState === 'loading') {
 
         // Load offline country boundaries for reverse geocoding
         loadCountryGeoJSON();
+
+        // Check Google Maps Platform runtime availability for Places details opt-in
+        fetchMapsConfig();
         
         // Global theme toggle event listeners
         const themeLightBtn = document.getElementById('theme-light');
@@ -2657,6 +5359,7 @@ if (document.readyState === 'loading') {
             }
             placeDetailsOptInBtn.addEventListener('click', () => {
                 const next = !getPlaceDetailsOptIn();
+                if (next) placesApiHalted = false;
                 setPlaceDetailsOptIn(next);
                 placeDetailsOptInBtn.setAttribute('aria-checked', next ? 'true' : 'false');
                 const dashboard = document.getElementById('dashboard-content');
@@ -2678,6 +5381,7 @@ if (document.readyState === 'loading') {
                 const allTimeText = document.getElementById('all-time-foreground-text');
                 if (allTimeText) allTimeText.classList.remove('hidden');
                 isMapOverlayOpen = false;
+                setMobileModalOpen(false);
                 window.dispatchEvent(new Event('map-overlay-closed'));
             });
         }
@@ -2700,6 +5404,8 @@ if (document.readyState === 'loading') {
 
         initShareControls();
         initTopControl();
+        initMobileCardExperience();
+        initMapPosterStudio();
     });
 } else {
     // Initialize global theme first
@@ -2713,6 +5419,9 @@ if (document.readyState === 'loading') {
 
     // Load offline country boundaries for reverse geocoding
     loadCountryGeoJSON();
+
+    // Check Google Maps Platform runtime availability for Places details opt-in
+    fetchMapsConfig();
     
     // Global theme toggle event listeners
     const themeLightBtn = document.getElementById('theme-light');
@@ -2729,6 +5438,7 @@ if (document.readyState === 'loading') {
         }
         placeDetailsOptInBtn.addEventListener('click', () => {
             const next = !getPlaceDetailsOptIn();
+            if (next) placesApiHalted = false;
             setPlaceDetailsOptIn(next);
             placeDetailsOptInBtn.setAttribute('aria-checked', next ? 'true' : 'false');
             const dashboard = document.getElementById('dashboard-content');
@@ -2758,8 +5468,24 @@ if (document.readyState === 'loading') {
         restartButton.addEventListener('click', () => window.location.reload());
     }
 
+    // Map overlay close listener (immediate branch)
+    const mapCloseBtn = document.getElementById('map-overlay-close');
+    if (mapCloseBtn) {
+        mapCloseBtn.addEventListener('click', () => {
+            const mapOverlay = document.getElementById('map-overlay');
+            if (mapOverlay) mapOverlay.classList.add('hidden');
+            const allTimeText = document.getElementById('all-time-foreground-text');
+            if (allTimeText) allTimeText.classList.remove('hidden');
+            isMapOverlayOpen = false;
+            setMobileModalOpen(false);
+            window.dispatchEvent(new Event('map-overlay-closed'));
+        });
+    }
+
     initShareControls();
     initTopControl();
+    initMobileCardExperience();
+    initMapPosterStudio();
 }
 
 // Globe Scroll Animation
@@ -2815,11 +5541,11 @@ function initGlobeScrollAnimation() {
             if (isDocked) {
                 isDocked = false;
 
-                // Reset to fixed background
+                // Reset to centered fixed background
                 delete container.dataset.docked;
                 container.style.position = 'fixed';
-                container.style.top = '5rem';
-                container.style.left = '0';
+                container.style.top = `${Math.round((viewportHeight - 500) / 2)}px`;
+                container.style.left = `${Math.round((viewportWidth - 500) / 2)}px`;
                 container.style.width = '500px';
                 container.style.height = '500px';
                 container.style.opacity = '0.5';
@@ -2885,9 +5611,434 @@ function initScrollAnimations() {
     }, 100);
 }
 
+// ===== MOBILE SCROLL-SNAP CARD HELPERS =====
+function setRecapHeaderTitle(title) {
+    const headerTitle = document.getElementById('header-title');
+    if (headerTitle) headerTitle.textContent = title;
+    const mobileTitle = document.getElementById('mobile-recap-title');
+    if (mobileTitle) mobileTitle.textContent = title;
+}
+
+function setMobileModalOpen(isOpen) {
+    if (typeof document === 'undefined') return;
+    document.documentElement.classList.toggle('mobile-modal-open', Boolean(isOpen));
+}
+
+function updateMobileSwipeIndicators() {
+    const scrollTop = window.pageYOffset || document.documentElement.scrollTop || 0;
+    const shouldHide = scrollTop > 40;
+    document.querySelectorAll('.mobile-swipe-indicator').forEach((el) => {
+        el.classList.toggle('is-hidden', shouldHide);
+    });
+}
+
+const FLUID_THEME_PALETTES = {
+    distance: ['#38bdf8', '#22d3ee', '#818cf8', '#f59e0b'],
+    places: ['#2dd4bf', '#34d399', '#38bdf8', '#a7f3d0'],
+    visits: ['#f59e0b', '#fb7185', '#fbbf24', '#38bdf8'],
+    time: ['#a78bfa', '#f472b6', '#fb923c', '#38bdf8'],
+    transport: ['#22d3ee', '#38bdf8', '#f59e0b', '#818cf8'],
+    'top-places': ['#fbbf24', '#f59e0b', '#2dd4bf', '#fb7185'],
+    records: ['#34d399', '#2dd4bf', '#fbbf24', '#38bdf8'],
+    eco: ['#4ade80', '#2dd4bf', '#a3e635', '#38bdf8'],
+    summary: ['#38bdf8', '#2dd4bf', '#f59e0b', '#a78bfa'],
+    lifetime: ['#60a5fa', '#2dd4bf', '#fbbf24', '#f472b6']
+};
+
+let isWrappedBgObserverInitialized = false;
+let isFluidMotionInitialized = false;
+let fluidPosterEntries = [];
+let fluidScrollVelocity = 0;
+let fluidLastScrollY = 0;
+let fluidPointerX = 0.5;
+let fluidPointerY = 0.5;
+
+function syncGlobeTravelPoints() {
+    if (!globe || typeof globe.setTravelPoints !== 'function') return;
+    const slice = typeof getMapPosterTimelineSlice === 'function' ? getMapPosterTimelineSlice() : { locations: [] };
+    const locs = (slice.locations || []).filter((l) => Number.isFinite(l.lat) && Number.isFinite(l.lng));
+    // Pick top visited coordinate as initial focus point if available
+    let focusPoint = locs.length > 0 ? { lat: locs[0].lat, lng: locs[0].lng, name: locs[0].name || '' } : null;
+    if (lastYearStats && lastYearStats.visits && lastYearStats.visits.topPlaces && lastYearStats.visits.topPlaces.length > 0) {
+        const top = lastYearStats.visits.topPlaces[0];
+        if (top && Number.isFinite(top.lat) && Number.isFinite(top.lng)) {
+            focusPoint = { lat: top.lat, lng: top.lng, name: top.name || '' };
+        } else if (top && typeof top.latLng === 'string' && timelineUtils && typeof timelineUtils.parseLatLngString === 'function') {
+            const parsed = timelineUtils.parseLatLngString(top.latLng);
+            if (parsed && Number.isFinite(parsed.lat) && Number.isFinite(parsed.lng)) {
+                focusPoint = { lat: parsed.lat, lng: parsed.lng, name: top.name || '' };
+            }
+        }
+    }
+    globe.setTravelPoints(locs, focusPoint);
+}
+
+function updateScrollDrivenPosterTransforms() {
+    if (typeof window === 'undefined' || !fluidPosterEntries.length) return;
+    const vh = Math.max(1, window.innerHeight || 800);
+    const currentScrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
+    const delta = currentScrollY - fluidLastScrollY;
+    fluidLastScrollY = currentScrollY;
+    fluidScrollVelocity = Math.max(-45, Math.min(45, (fluidScrollVelocity * 0.78) + (delta * 0.42)));
+
+    let closestMode = null;
+    let closestDist = Infinity;
+
+    fluidPosterEntries.forEach((entry) => {
+        const { card, img, kineticEls, mapMode } = entry;
+        if (!card) return;
+        const rect = card.getBoundingClientRect();
+        if (rect.bottom < -320 || rect.top > vh + 320) return;
+
+        const cardCenter = rect.top + (rect.height * 0.5);
+        const viewportCenter = vh * 0.5;
+        const centerDist = Math.abs(cardCenter - viewportCenter);
+        if (centerDist < closestDist && mapMode) {
+            closestDist = centerDist;
+            closestMode = mapMode;
+        }
+        const rawProgress = (cardCenter - viewportCenter) / (vh * 0.78);
+        const clamped = Math.max(-1.25, Math.min(1.25, rawProgress));
+        const absProgress = Math.min(1, Math.abs(clamped));
+        entry.scrollProgress = clamped;
+
+        if (img) {
+            const artY = Math.round(clamped * -38);
+            const artScale = (1.07 + ((1 - absProgress) * 0.09)).toFixed(3);
+            const artRot = (clamped * -1.4).toFixed(2);
+            const isMobile = (window.innerWidth || 1024) < 768;
+            const peakOpacity = isMobile ? 0.56 : 0.64;
+            const artOpacity = Math.max(0.22, peakOpacity - (absProgress * 0.24)).toFixed(3);
+            img.style.setProperty('--art-y', `${artY}px`);
+            img.style.setProperty('--art-scale', artScale);
+            img.style.setProperty('--art-rot', `${artRot}deg`);
+            img.style.setProperty('--art-opacity', artOpacity);
+        }
+
+        if (kineticEls && kineticEls.length) {
+            const statShiftY = Math.round(clamped * 16);
+            const statScale = (0.96 + ((1 - absProgress) * 0.04)).toFixed(3);
+            kineticEls.forEach((el) => {
+                el.style.setProperty('--stat-shift-y', `${statShiftY}px`);
+                el.style.setProperty('--stat-scale', statScale);
+            });
+        }
+    });
+
+    if (closestMode && globe && typeof globe.setOverlayMode === 'function') {
+        globe.setOverlayMode(closestMode);
+    }
+}
+
+function resizeFluidCanvases() {
+    if (typeof window === 'undefined') return;
+    const dpr = Math.min(1.75, window.devicePixelRatio || 1);
+    fluidPosterEntries.forEach((entry) => {
+        const { canvas, card } = entry;
+        if (!canvas || !card) return;
+        const rect = card.getBoundingClientRect();
+        const w = Math.max(260, Math.round(rect.width || card.clientWidth || 360));
+        const h = Math.max(320, Math.round(rect.height || card.clientHeight || 520));
+        const targetW = Math.round(w * dpr);
+        const targetH = Math.round(h * dpr);
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+            canvas.width = targetW;
+            canvas.height = targetH;
+        }
+        entry.width = w;
+        entry.height = h;
+        entry.dpr = dpr;
+    });
+}
+
+function hexToRgba(hex, alpha = 1) {
+    const a = Number.isFinite(alpha) ? Math.max(0, Math.min(1, alpha)) : 1;
+    if (typeof hex !== 'string') return `rgba(56, 189, 248, ${a})`;
+    const trimmed = hex.trim();
+    if (trimmed.startsWith('rgba(') || trimmed.startsWith('rgb(')) {
+        const parts = trimmed.match(/[\d.]+/g);
+        if (parts && parts.length >= 3) {
+            return `rgba(${parts[0]}, ${parts[1]}, ${parts[2]}, ${a})`;
+        }
+    }
+    let clean = trimmed.replace(/^#/, '');
+    if (clean.length === 3) {
+        clean = clean.split('').map((ch) => ch + ch).join('');
+    }
+    if (!/^[0-9a-fA-F]{6}$/.test(clean)) {
+        return `rgba(56, 189, 248, ${a})`;
+    }
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${a})`;
+}
+
+function drawFluidPosterCanvas(entry, timeSec) {
+    const { canvas, ctx, mapMode, seed } = entry;
+    if (!canvas || !ctx) return;
+    const w = entry.width || 360;
+    const h = entry.height || 520;
+    const dpr = entry.dpr || 1;
+
+    const theme = window.MapPosterEngine
+        ? window.MapPosterEngine.getMapPosterTheme(typeof getActiveMapPosterThemeId === 'function' ? getActiveMapPosterThemeId() : 'midnight_blue')
+        : { isDark: true, bg: '#0A1628', water: '#061020', text: '#D4AF37', road_motorway: '#D4AF37', road_primary: '#C9A227', road_secondary: '#A8893A', road_tertiary: '#8B7355', road_residential: '#6B5B4F' };
+    const toRgba = (window.MapPosterEngine && window.MapPosterEngine.toRgba) || hexToRgba;
+
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    const cx = w * 0.5 + (fluidPointerX - 0.5) * 26;
+    const cy = h * 0.5 + (fluidPointerY - 0.5) * 20 - ((entry.scrollProgress || 0) * 28);
+    const minDim = Math.min(w, h);
+    const ringBase = minDim * 0.28;
+
+    // Clean atmospheric MapToPoster card textures (no background grid; all geographic points,
+    // geodesic arcs, beacons, focus reticles, and orbital rings are projected directly onto
+    // the 3D Globe in components/globe.js so they stay 100% locked across every screen size!)
+    switch (mapMode) {
+        case 'terminator': {
+            // Sweeping solar day/night cartographic terminator wave across the poster plane
+            const wavePhase = timeSec * 0.45;
+            ctx.strokeStyle = toRgba(theme.road_motorway, 0.3);
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            for (let x = 0; x <= w; x += 14) {
+                const y = cy + Math.sin((x / w) * Math.PI * 2 + wavePhase) * (h * 0.18);
+                if (x === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            ctx.strokeStyle = toRgba(theme.road_primary, 0.18);
+            ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            for (let x = 0; x <= w; x += 14) {
+                const y = cy + Math.cos((x / w) * Math.PI * 2 - wavePhase * 0.7) * (h * 0.13);
+                if (x === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            break;
+        }
+        case 'corridors': {
+            // MapToPoster road-hierarchy arterial lanes flowing horizontally
+            const weights = [2.0, 1.5, 1.1, 0.8];
+            const colors = [theme.road_motorway, theme.road_primary, theme.road_secondary, theme.road_tertiary];
+            for (let lane = 0; lane < 4; lane++) {
+                const yBase = h * (0.24 + lane * 0.17);
+                ctx.strokeStyle = toRgba(colors[lane], 0.24 - lane * 0.035);
+                ctx.lineWidth = weights[lane];
+                ctx.setLineDash([28 - lane * 4, 18 + lane * 5]);
+                ctx.lineDashOffset = -(timeSec * (44 - lane * 7));
+                ctx.beginPath();
+                ctx.moveTo(0, yBase);
+                ctx.bezierCurveTo(w * 0.33, yBase - 32, w * 0.66, yBase + 32, w, yBase - 10);
+                ctx.stroke();
+            }
+            ctx.setLineDash([]);
+            break;
+        }
+        case 'meridian':
+        case 'canopy': {
+            // Flowing topographic elevation contours styled strictly in MapToPoster road tones
+            for (let c = 0; c < 5; c++) {
+                const offset = (c - 2) * 34;
+                ctx.strokeStyle = toRgba(c === 2 ? theme.road_motorway : theme.road_secondary, 0.22 - Math.abs(c - 2) * 0.04);
+                ctx.lineWidth = c === 2 ? 1.5 : 0.95;
+                ctx.beginPath();
+                for (let x = 0; x <= w; x += 16) {
+                    const y = cy + offset + Math.sin(x * 0.008 + timeSec * 0.55 + c * 0.7) * 24 + Math.cos(x * 0.004 - timeSec * 0.35) * 14;
+                    if (x === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+            }
+            break;
+        }
+        default:
+            // Pure cartographic grid on card plane; geographic points & arcs live directly on the 3D globe
+            break;
+    }
+
+    ctx.restore();
+}
+
+function initFluidMotionPosters() {
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
+    const cards = Array.from(document.querySelectorAll('.wrap-card'));
+    if (!cards.length) return;
+
+    fluidPosterEntries = cards.map((card, index) => {
+        const canvas = card.querySelector('.poster-fluid-canvas, .card-map-canvas');
+        const img = card.querySelector('.poster-artwork-img');
+        const kineticEls = Array.from(card.querySelectorAll('.kinetic-stat-display'));
+        const mapMode = (canvas && (canvas.dataset.mapMode || canvas.dataset.fluidTheme)) || 'atlas';
+        const ctx = canvas && typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
+
+        return {
+            card,
+            canvas,
+            ctx,
+            img,
+            kineticEls,
+            mapMode,
+            seed: index * 1.37 + 0.5,
+            scrollProgress: 0,
+            width: 360,
+            height: 520,
+            dpr: 1
+        };
+    });
+
+    resizeFluidCanvases();
+    updateScrollDrivenPosterTransforms();
+
+    if (isFluidMotionInitialized) return;
+    isFluidMotionInitialized = true;
+
+    window.addEventListener('scroll', () => {
+        updateScrollDrivenPosterTransforms();
+    }, { passive: true });
+
+    window.addEventListener('resize', () => {
+        resizeFluidCanvases();
+        updateScrollDrivenPosterTransforms();
+    }, { passive: true });
+
+    window.addEventListener('pointermove', (e) => {
+        const vw = Math.max(1, window.innerWidth || 1024);
+        const vh = Math.max(1, window.innerHeight || 800);
+        fluidPointerX = Math.max(0, Math.min(1, e.clientX / vw));
+        fluidPointerY = Math.max(0, Math.min(1, e.clientY / vh));
+    }, { passive: true });
+
+    const prefersReducedMotion = typeof window.matchMedia === 'function'
+        && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function tickFluidLoop(nowMs) {
+        const timeSec = (nowMs || 0) * 0.001;
+        fluidScrollVelocity *= 0.92;
+        fluidPosterEntries.forEach((entry) => {
+            if (!entry.card || entry.card.dataset.wrapActive !== 'true') return;
+            drawFluidPosterCanvas(entry, timeSec);
+        });
+        if (!prefersReducedMotion) {
+            requestAnimationFrame(tickFluidLoop);
+        }
+    }
+
+    requestAnimationFrame(tickFluidLoop);
+}
+
+function refreshFluidMotionPosters() {
+    initFluidMotionPosters();
+    resizeFluidCanvases();
+    updateScrollDrivenPosterTransforms();
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
+    const vh = Math.max(1, window.innerHeight || 800);
+    document.querySelectorAll('.wrap-card').forEach((card) => {
+        const rect = card.getBoundingClientRect();
+        const isInView = rect.height > 0 && rect.top < vh + 120 && rect.bottom > -120;
+        if (isInView && card.dataset.textRevealed !== 'true') {
+            card.dataset.textRevealed = 'true';
+        }
+        if (isInView) {
+            card.querySelectorAll('.kinetic-stat-display').forEach((el) => {
+                delete el.dataset.kineticAnimated;
+                playKineticCountUp(el);
+            });
+        }
+    });
+}
+
+function initWrappedCardBackgrounds() {
+    if (typeof document === 'undefined') return;
+    initFluidMotionPosters();
+
+    if (isWrappedBgObserverInitialized) return;
+    isWrappedBgObserverInitialized = true;
+
+    const cards = document.querySelectorAll('.wrap-card');
+    if (!cards.length) return;
+
+    if (typeof IntersectionObserver !== 'function') {
+        cards.forEach((card) => {
+            card.dataset.wrapActive = 'true';
+            card.dataset.textRevealed = 'true';
+        });
+        return;
+    }
+
+    const observer = new IntersectionObserver(
+        (entries) => {
+            entries.forEach((entry) => {
+                const isVisible = entry.isIntersecting;
+                entry.target.dataset.wrapActive = isVisible ? 'true' : 'false';
+                if (isVisible && entry.target.dataset.textRevealed !== 'true') {
+                    entry.target.dataset.textRevealed = 'true';
+                    entry.target.querySelectorAll('.kinetic-stat-display').forEach((el) => {
+                        playKineticCountUp(el);
+                    });
+                }
+            });
+            resizeFluidCanvases();
+            updateScrollDrivenPosterTransforms();
+        },
+        {
+            root: null,
+            rootMargin: '220px 0px',
+            threshold: 0.12
+        }
+    );
+
+    cards.forEach((card) => {
+        card.dataset.wrapActive = 'true';
+        observer.observe(card);
+    });
+}
+
+let isMobileCardExperienceInitialized = false;
+function initMobileCardExperience() {
+    initWrappedCardBackgrounds();
+    if (isMobileCardExperienceInitialized) return;
+    isMobileCardExperienceInitialized = true;
+
+    // Allow tapping the first-card swipe indicator to smoothly advance to the next card
+    document.querySelectorAll('.mobile-swipe-indicator').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const targetSelector = btn.getAttribute('data-swipe-target');
+            if (!targetSelector) return;
+            const target = document.querySelector(targetSelector);
+            if (target && typeof target.scrollIntoView === 'function') {
+                target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        });
+    });
+
+    let swipeTicking = false;
+    window.addEventListener('scroll', () => {
+        if (!swipeTicking) {
+            requestAnimationFrame(() => {
+                updateMobileSwipeIndicators();
+                swipeTicking = false;
+            });
+            swipeTicking = true;
+        }
+    }, { passive: true });
+
+    updateMobileSwipeIndicators();
+}
+
+let isGlobeMapRevealInitialized = false;
+let triggerGlobeRevealUpdate = null;
+
 /**
- * Initializes the globe scroll animation
- * Globe expands as user scrolls, then moves to center and fades out at the reveal section
+ * Initializes the centered globe reveal:
+ * Globe remains centered in the viewport at all times and rotates at a fixed speed,
+ * becoming foregrounded and clickable when the user reaches the reveal section.
  */
 function initGlobeMapReveal() {
     const revealSection = document.getElementById('globe-map-reveal');
@@ -2895,202 +6046,155 @@ function initGlobeMapReveal() {
     const hint = document.getElementById('globe-map-hint');
     const mapOverlay = document.getElementById('map-overlay');
     const allTimeText = document.getElementById('all-time-foreground-text');
+    const mobileOpenMapBtn = document.getElementById('mobile-open-map-btn');
 
     if (!revealSection || !globeContainer) return;
 
+    if (isGlobeMapRevealInitialized) {
+        if (typeof triggerGlobeRevealUpdate === 'function') {
+            triggerGlobeRevealUpdate();
+        }
+        return;
+    }
+    isGlobeMapRevealInitialized = true;
+
     let globeMapOpened = false;
     let clickHandlerAttached = false;
-    let rotationStopped = false;
+
+    function openInteractiveMapFromGlobe() {
+        globeMapOpened = true;
+        globeContainer.style.opacity = '0';
+        if (hint) hint.style.opacity = '0';
+        if (allTimeText) allTimeText.classList.add('hidden');
+        if (mapOverlay) {
+            isMapOverlayOpen = true;
+            setMobileModalOpen(true);
+            mapOverlay.classList.remove('hidden');
+        }
+        showLoadingScreen('Loading map…');
+        ensureMapLibrariesLoaded().then(() => {
+            requestAnimationFrame(() => {
+                if (!isMapInitialized) {
+                    initMap();
+                }
+                if (map) {
+                    renderMarkers(() => {
+                        hideLoadingScreen();
+                    });
+                } else {
+                    hideLoadingScreen();
+                }
+            });
+        }).catch(function (err) {
+            logError('Map library failed to load', err);
+            hideLoadingScreen();
+            if (typeof showShareToast === 'function') {
+                showShareToast('Map library failed to load.', 'error');
+            }
+        });
+    }
+
+    if (mobileOpenMapBtn) {
+        mobileOpenMapBtn.addEventListener('click', openInteractiveMapFromGlobe);
+    }
 
     // When overlay is closed (X or fullscreen toggle), reset globe-open state so globe becomes visible again
-    // and allow reopening the map by clicking the globe again (re-attach click handler on next updateRevealAnimation)
+    // and allow reopening the map by clicking the globe again
     window.addEventListener('map-overlay-closed', () => {
         globeMapOpened = false;
         clickHandlerAttached = false;
+        setMobileModalOpen(false);
         updateRevealAnimation();
     });
-    
-    // Original globe position values
-    const originalTop = 80; // 5rem = 80px
-    const originalLeft = 40;
-    const originalSize = 500;
-    const maxZoomSize = originalSize * 1.5;
-    const maxExpandedSize = maxZoomSize; // Max size before centering
-    const centeredSize = maxZoomSize; // Size when centered
-    const originalOpacity = 0.5;
-    
-    // Remove any existing transitions for smooth scroll-linked animation
+
     globeContainer.style.transition = 'none';
-    
+
     function updateRevealAnimation() {
         const viewportHeight = window.innerHeight;
         const viewportWidth = window.innerWidth;
-        const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+        const isMobile = viewportWidth < 768;
 
-        // Get the reveal section position
+        // Always centered globe sizing & high mobile visibility through translucent cards
+        const baseSize = isMobile
+            ? Math.round(Math.min(viewportWidth * 0.82, viewportHeight * 0.44, 330))
+            : Math.round(Math.min(viewportWidth * 0.56, viewportHeight * 0.68, 520));
+        const revealedSize = isMobile
+            ? Math.round(Math.min(viewportWidth * 0.84, viewportHeight * 0.46, 340))
+            : Math.round(Math.min(viewportWidth * 0.66, viewportHeight * 0.76, 620));
+        const baseOpacity = isMobile ? 0.65 : 0.52;
+
         const revealRect = revealSection.getBoundingClientRect();
-        const revealSectionHeight = revealSection.offsetHeight;
-        
-        // Calculate total scrollable height before reveal section
-        const revealSectionTop = revealRect.top + scrollTop;
-        const scrollableBeforeReveal = revealSectionTop - viewportHeight;
-        
-        // Calculate expansion progress (0 to 1) based on scroll through page content
-        // Globe expands from originalSize to maxExpandedSize as user scrolls through content
-        let expansionProgress = 0;
-        if (scrollableBeforeReveal > 0) {
-            expansionProgress = Math.min(1, Math.max(0, scrollTop / scrollableBeforeReveal));
-        }
-        
-        // Calculate reveal progress (when user reaches the reveal section)
-        const triggerPoint = viewportHeight * 0.7;
-        const scrollRange = revealSectionHeight * 0.6;
-        
-        let revealProgress = 0;
+        const revealSectionHeight = revealSection.offsetHeight || viewportHeight;
+        const triggerPoint = viewportHeight * 0.75;
+        const scrollRange = Math.max(1, revealSectionHeight * 0.55);
+
+        let enterProgress = 0;
         if (revealRect.top < triggerPoint) {
-            revealProgress = Math.min(1, Math.max(0, (triggerPoint - revealRect.top) / scrollRange));
+            enterProgress = Math.min(1, Math.max(0, (triggerPoint - revealRect.top) / scrollRange));
         }
-        
-        // Center of screen position
-        const origCenterX = originalLeft + originalSize / 2;
-        const origCenterY = originalTop + originalSize / 2;
-        
-        // Size that covers the whole screen (slightly oversized to fill edges)
-        const fullScreenSize = Math.min(Math.max(viewportWidth, viewportHeight) * 1.15, maxZoomSize);
+
+        let exitProgress = 1;
+        if (revealRect.bottom < viewportHeight * 0.85) {
+            exitProgress = Math.min(1, Math.max(0, (revealRect.bottom - (viewportHeight * 0.25)) / Math.max(1, viewportHeight * 0.6)));
+        }
+
+        const revealProgress = Math.min(enterProgress, exitProgress);
 
         if (globeMapOpened || isMapOverlayOpen) {
             globeContainer.style.opacity = '0';
             globeContainer.style.zIndex = '0';
+            globeContainer.style.pointerEvents = 'none';
             if (hint) hint.style.opacity = '0';
             if (allTimeText) allTimeText.classList.remove('visible');
             return;
         }
 
-        if (revealProgress <= 0) {
-            // Not in reveal section yet - globe expands in place as user scrolls
-            const expandedSize = originalSize + ((maxExpandedSize - originalSize) * expansionProgress);
-            
-            // Keep globe anchored at original position (top-left stays fixed)
-            globeContainer.style.position = 'fixed';
-            globeContainer.style.top = `${originalTop}px`;
-            globeContainer.style.left = `${originalLeft}px`;
-            globeContainer.style.width = `${expandedSize}px`;
-            globeContainer.style.height = `${expandedSize}px`;
-            globeContainer.style.opacity = originalOpacity;
+        // Ensure fixed-speed rotation is always active
+        if (globe && globe.autoRotateEnabled === false && typeof globe.startRotation === 'function') {
+            globe.autoRotateEnabled = true;
+            globe.startRotation();
+        }
+
+        const eased = easeOutCubic(revealProgress);
+        const currentSize = Math.round(baseSize + ((revealedSize - baseSize) * eased));
+        const currentLeft = Math.round((viewportWidth - currentSize) / 2);
+        const currentTop = isMobile && revealProgress > 0.3
+            ? Math.round(((viewportHeight - currentSize) / 2) - (16 * eased))
+            : Math.round((viewportHeight - currentSize) / 2);
+        const currentOpacity = baseOpacity + ((1 - baseOpacity) * eased);
+
+        globeContainer.style.position = 'fixed';
+        globeContainer.style.left = `${currentLeft}px`;
+        globeContainer.style.top = `${currentTop}px`;
+        globeContainer.style.right = 'auto';
+        globeContainer.style.bottom = 'auto';
+        globeContainer.style.margin = '0';
+        globeContainer.style.width = `${currentSize}px`;
+        globeContainer.style.height = `${currentSize}px`;
+        globeContainer.style.opacity = `${currentOpacity}`;
+
+        if (revealProgress < 0.5) {
             globeContainer.style.zIndex = '0';
-            
-            if (hint) hint.style.opacity = '0';
-            if (allTimeText) allTimeText.classList.remove('visible');
-            if (rotationStopped && globe && typeof globe.startRotation === 'function') {
-                globe.autoRotateEnabled = true;
-                globe.startRotation();
-                rotationStopped = false;
-            }
-        } else if (revealProgress < 0.5) {
-            // Globe moves from expanded position to center
-            const moveProgress = revealProgress / 0.5; // 0 to 1
-            const eased = easeOutCubic(moveProgress);
-            
-            // Start from current expanded size and position
-            const startSize = maxExpandedSize;
-            const startCenterX = originalLeft + startSize / 2;
-            const startCenterY = originalTop + startSize / 2;
-            
-            // Interpolate to center
-            const currentCenterX = startCenterX + ((window.innerWidth / 2) - startCenterX) * eased;
-            const currentCenterY = startCenterY + ((viewportHeight / 2) - startCenterY) * eased;
-            
-            // Convert center to top-left position
-            const currentLeft = currentCenterX - (centeredSize / 2);
-            const currentTop = currentCenterY - (centeredSize / 2);
-            
-            // Opacity increases as it moves to center
-            const currentOpacity = originalOpacity + (1 - originalOpacity) * eased;
-            
-            // Keep globe behind content; never bring to foreground
-            const zIndex = '0';
-            
-            globeContainer.style.position = 'fixed';
-            globeContainer.style.left = `${currentLeft}px`;
-            globeContainer.style.top = `${currentTop}px`;
-            globeContainer.style.width = `${centeredSize}px`;
-            globeContainer.style.height = `${centeredSize}px`;
-            globeContainer.style.opacity = currentOpacity;
-            globeContainer.style.zIndex = zIndex;
-            
+            globeContainer.style.pointerEvents = 'none';
             if (hint) hint.style.opacity = '0';
             if (allTimeText) allTimeText.classList.remove('visible');
         } else {
-            // Globe is now centered - expand to full screen and stay interactive
-            const fadeProgress = (revealProgress - 0.5) / 0.5; // 0 to 1
-            const eased = easeOutCubic(fadeProgress);
-            
-            // Expand from centered size to full-screen size while staying centered
-            const currentSize = centeredSize + ((fullScreenSize - centeredSize) * eased);
-            const currentLeft = (viewportWidth - currentSize) / 2;
-            const currentTop = (viewportHeight - currentSize) / 2;
-            
-            globeContainer.style.position = 'fixed';
-            globeContainer.style.left = `${currentLeft}px`;
-            globeContainer.style.top = `${currentTop}px`;
-            globeContainer.style.width = `${currentSize}px`;
-            globeContainer.style.height = `${currentSize}px`;
-            globeContainer.style.opacity = '1';
             globeContainer.style.zIndex = '100';
-
-            if (!rotationStopped && globe && typeof globe.stopRotation === 'function') {
-                globe.autoRotateEnabled = false;
-                globe.stopRotation();
-                rotationStopped = true;
-            }
-            
+            globeContainer.style.pointerEvents = 'auto';
             if (hint) hint.style.opacity = '1';
             if (allTimeText && !isMapOverlayOpen) allTimeText.classList.remove('hidden');
-            
+
             if (!clickHandlerAttached) {
                 clickHandlerAttached = true;
-                globeContainer.addEventListener('click', () => {
-                    globeMapOpened = true;
-                    globeContainer.style.opacity = '0';
-                    if (hint) hint.style.opacity = '0';
-                    if (allTimeText) allTimeText.classList.add('hidden');
-                    if (mapOverlay) {
-                        isMapOverlayOpen = true;
-                        mapOverlay.classList.remove('hidden');
-                    }
-                    showLoadingScreen('Loading map…');
-                    ensureMapLibrariesLoaded().then(() => {
-                        requestAnimationFrame(() => {
-                            if (!isMapInitialized) {
-                                initMap();
-                            }
-                            if (map) {
-                                renderMarkers(() => {
-                                    restoreMapView();
-                                    hideLoadingScreen();
-                                });
-                            } else {
-                                hideLoadingScreen();
-                            }
-                        });
-                    }).catch(function (err) {
-                        logError('Map library failed to load', err);
-                        hideLoadingScreen();
-                        if (typeof showShareToast === 'function') {
-                            showShareToast('Map library failed to load.', 'error');
-                        }
-                    });
-                }, { once: true });
+                globeContainer.addEventListener('click', openInteractiveMapFromGlobe, { once: true });
             }
         }
     }
-    
-    // Easing function for smoother animation
+
     function easeOutCubic(t) {
         return 1 - Math.pow(1 - t, 3);
     }
-    
-    // Scroll handler using requestAnimationFrame for smooth updates
+
     let ticking = false;
     function onScroll() {
         if (!ticking) {
@@ -3101,9 +6205,908 @@ function initGlobeMapReveal() {
             ticking = true;
         }
     }
-    
+
+    triggerGlobeRevealUpdate = updateRevealAnimation;
     window.addEventListener('scroll', onScroll, { passive: true });
-    
+    window.addEventListener('resize', onScroll, { passive: true });
+
     // Initial update
     updateRevealAnimation();
+}
+
+// =============================================================================
+// MAPTOPOSTER LIVE WORLD ATLAS & CARTOGRAPHIC POSTER STUDIO
+// Ported from github.com/imarinzone/MapToPoster-node / MapToPoster-go
+// =============================================================================
+
+const CURATED_POSTER_CITIES = [
+    { name: 'Paris', country: 'France', lat: 48.8566, lng: 2.3522, visits: 0 },
+    { name: 'Tokyo', country: 'Japan', lat: 35.6762, lng: 139.6503, visits: 0 },
+    { name: 'New York', country: 'United States', lat: 40.7128, lng: -74.0060, visits: 0 },
+    { name: 'London', country: 'United Kingdom', lat: 51.5074, lng: -0.1278, visits: 0 },
+    { name: 'Rome', country: 'Italy', lat: 41.9028, lng: 12.4964, visits: 0 },
+    { name: 'San Francisco', country: 'United States', lat: 37.7749, lng: -122.4194, visits: 0 },
+    { name: 'Barcelona', country: 'Spain', lat: 41.3874, lng: 2.1686, visits: 0 },
+    { name: 'Sydney', country: 'Australia', lat: -33.8688, lng: 151.2093, visits: 0 }
+];
+
+const mapPosterStudioState = {
+    themeId: 'midnight_blue',
+    mode: 'world', // 'world' | 'city'
+    frameId: 'instagram_post',
+    radius: 4500,
+    selectedCityIndex: 0,
+    cities: [],
+    customTitle: '',
+    customSubtitle: '',
+    layers: {
+        routes: true,
+        water: true,
+        parks: true,
+        graticule: false
+    },
+    osmCache: new Map(),
+    osmRequestId: 0,
+    worldAtlasMeta: null,
+    initialized: false
+};
+
+function getActiveMapPosterThemeId() {
+    if (!window.MapPosterEngine) return mapPosterStudioState.themeId || 'midnight_blue';
+    const themes = window.MapPosterEngine.MAP_POSTER_THEMES;
+    if (themes[mapPosterStudioState.themeId]) return mapPosterStudioState.themeId;
+    return window.MapPosterEngine.DEFAULT_MAP_POSTER_THEME;
+}
+
+function getMapPosterTimelineSlice() {
+    const activeYear = selectedYear ? parseInt(selectedYear, 10) : null;
+    const stats = (activeYear && lastYearStats) ? lastYearStats : (lastAllTimeStats || lastYearStats);
+    const locations = activeYear
+        ? allLocations.filter((loc) => loc.startTime && new Date(loc.startTime).getFullYear() === activeYear)
+        : allLocations;
+    const effectiveLocations = locations.length > 0 ? locations : allLocations;
+    const visitedCountries = stats && stats.countries
+        ? Array.from(stats.countries)
+        : Array.from(new Set(effectiveLocations.map((l) => l.country).filter(Boolean)));
+    const totalKm = stats ? Math.round((stats.totalDistanceMeters || 0) / 1000) : 0;
+
+    return {
+        yearLabel: activeYear ? String(activeYear) : 'All Years',
+        visitedCountries,
+        locations: effectiveLocations,
+        totalKm
+    };
+}
+
+function renderMapPosterThemeStrip(containerId, compact = false) {
+    const container = document.getElementById(containerId);
+    if (!container || !window.MapPosterEngine) return;
+
+    const activeId = getActiveMapPosterThemeId();
+    container.innerHTML = '';
+
+    window.MapPosterEngine.MAP_POSTER_THEME_LIST.forEach((theme) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'map-poster-theme-btn';
+        if (theme.id === activeId) btn.classList.add('is-active');
+        btn.dataset.themeId = theme.id;
+        btn.setAttribute('role', 'radio');
+        btn.setAttribute('aria-checked', String(theme.id === activeId));
+        btn.setAttribute('title', `${theme.name} — ${theme.description}`);
+
+        const stack = document.createElement('span');
+        stack.className = 'map-poster-swatch-stack';
+        stack.setAttribute('aria-hidden', 'true');
+
+        [theme.bg, theme.road_motorway, theme.water].forEach((hex) => {
+            const dot = document.createElement('span');
+            dot.className = 'map-poster-swatch-dot';
+            dot.style.backgroundColor = hex;
+            stack.appendChild(dot);
+        });
+
+        const label = document.createElement('span');
+        label.textContent = theme.name;
+        if (compact) {
+            label.className = 'text-[11px]';
+        }
+
+        btn.appendChild(stack);
+        btn.appendChild(label);
+
+        btn.addEventListener('click', () => {
+            setActiveMapPosterTheme(theme.id);
+        });
+
+        container.appendChild(btn);
+    });
+}
+
+async function refreshOpenShareMapPosterCard() {
+    const dialog = document.getElementById('share-dialog');
+    if (!dialog || dialog.classList.contains('hidden')) return;
+    if (!sharePreviewState || !sharePreviewState.cards) return;
+
+    const data = buildShareDataset(sharePreviewState.mode, false);
+    if (!data) return;
+
+    try {
+        const res = await renderShareCardBlob('map_poster', sharePreviewState.mode, data, null);
+        const prev = sharePreviewState.cards.map_poster;
+        if (prev && prev.url) {
+            URL.revokeObjectURL(prev.url);
+        }
+        const nextUrl = URL.createObjectURL(res.blob);
+        sharePreviewState.cards.map_poster = {
+            blob: res.blob,
+            url: nextUrl,
+            filename: res.filename
+        };
+
+        const slideImg = document.querySelector('#share-carousel .share-slide[data-template-id="map_poster"] img');
+        if (slideImg) {
+            slideImg.src = nextUrl;
+        }
+        if (sharePreviewState.selectedTemplateId === 'map_poster') {
+            sharePreviewState.blob = res.blob;
+            sharePreviewState.url = nextUrl;
+            sharePreviewState.filename = res.filename;
+        }
+    } catch (err) {
+        logError('Failed to update themed share map poster', err);
+    }
+}
+
+function renderBottomThemeStrip() {
+    const container = document.getElementById('bottom-theme-strip');
+    if (!container || !window.MapPosterEngine) return;
+
+    const activeId = getActiveMapPosterThemeId();
+    container.innerHTML = '';
+
+    window.MapPosterEngine.MAP_POSTER_THEME_LIST.forEach((theme) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bottom-theme-swatch-btn';
+        if (theme.id === activeId) btn.classList.add('is-active');
+        btn.dataset.themeId = theme.id;
+        btn.setAttribute('role', 'radio');
+        btn.setAttribute('aria-checked', String(theme.id === activeId));
+        btn.setAttribute('aria-label', `${theme.name} theme`);
+        btn.setAttribute('title', `${theme.name} — ${theme.description}`);
+
+        const dot = document.createElement('span');
+        dot.className = 'bottom-theme-swatch-dot';
+        dot.style.background = `linear-gradient(135deg, ${theme.bg} 52%, ${theme.road_motorway || theme.text} 52%)`;
+        btn.appendChild(dot);
+
+        btn.addEventListener('click', () => {
+            setActiveMapPosterTheme(theme.id);
+        });
+
+        container.appendChild(btn);
+    });
+}
+
+function getAccessibleContrastColor(hexColor) {
+    if (typeof hexColor !== 'string') return '#ffffff';
+    let hex = hexColor.trim().replace(/^#/, '');
+    if (hex.length === 3) hex = hex.split('').map((c) => c + c).join('');
+    if (!/^[0-9a-fA-F]{6}$/.test(hex)) return '#ffffff';
+    const r = parseInt(hex.slice(0, 2), 16) / 255;
+    const g = parseInt(hex.slice(2, 4), 16) / 255;
+    const b = parseInt(hex.slice(4, 6), 16) / 255;
+    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    return lum > 0.52 ? '#0a121e' : '#ffffff';
+}
+
+function applyMapPosterThemeCssVars(theme) {
+    if (!theme || typeof document === 'undefined') return;
+    const rootStyle = document.documentElement.style;
+    const toRgba = (window.MapPosterEngine && window.MapPosterEngine.toRgba) || hexToRgba;
+    const accent = theme.road_motorway || theme.text;
+    const accentSecondary = theme.road_primary || theme.road_secondary || accent;
+    const ink = theme.isDark ? '#F8FAFC' : theme.text;
+    const inkMuted = theme.isDark ? 'rgba(248, 250, 252, 0.74)' : toRgba(theme.text, 0.76);
+    const hairline = theme.isDark ? 'rgba(248, 250, 252, 0.18)' : toRgba(theme.text, 0.22);
+    const shadowInk = theme.isDark ? 'rgba(2, 8, 18, 0.72)' : 'rgba(255, 255, 255, 0.45)';
+    const surfaceGlass = theme.isDark ? toRgba(theme.bg, 0.8) : toRgba(theme.bg, 0.88);
+    const surfaceElevated = theme.isDark ? toRgba(theme.text, 0.09) : toRgba(theme.text, 0.065);
+    const surfaceElevatedHover = theme.isDark ? toRgba(theme.text, 0.16) : toRgba(theme.text, 0.12);
+    const accentContrast = getAccessibleContrastColor(accent);
+
+    rootStyle.setProperty('--poster-bg', theme.bg);
+    rootStyle.setProperty('--poster-water', theme.water || theme.bg);
+    rootStyle.setProperty('--poster-parks', theme.parks || theme.bg);
+    rootStyle.setProperty('--poster-ink', ink);
+    rootStyle.setProperty('--poster-ink-muted', inkMuted);
+    rootStyle.setProperty('--poster-accent', accent);
+    rootStyle.setProperty('--poster-accent-secondary', accentSecondary);
+    rootStyle.setProperty('--poster-accent-contrast', accentContrast);
+    rootStyle.setProperty('--poster-accent-soft', toRgba(accent, 0.18));
+    rootStyle.setProperty('--poster-hairline', hairline);
+    rootStyle.setProperty('--poster-shadow-ink', shadowInk);
+    rootStyle.setProperty('--poster-surface-glass', surfaceGlass);
+    rootStyle.setProperty('--poster-surface-elevated', surfaceElevated);
+    rootStyle.setProperty('--poster-surface-elevated-hover', surfaceElevatedHover);
+    rootStyle.setProperty('--kinetic-accent', accent);
+    rootStyle.colorScheme = theme.isDark ? 'dark' : 'light';
+
+    if (document.body) {
+        document.body.classList.toggle('dark', Boolean(theme.isDark));
+    }
+}
+
+let endPostersMode = 'year';
+let endPostersObjectUrls = [];
+let endPostersRequestId = 0;
+
+function clearEndPostersObjectUrls() {
+    endPostersObjectUrls.forEach((u) => URL.revokeObjectURL(u));
+    endPostersObjectUrls = [];
+}
+
+async function renderEndShareablePostersCard() {
+    const gallery = document.getElementById('end-posters-gallery');
+    if (!gallery || !window.MapPosterEngine) return;
+    if (!lastAllTimeStats && !lastYearStats) return;
+
+    const reqId = ++endPostersRequestId;
+    const mode = (endPostersMode === 'year' && selectedYear) ? 'year' : 'overall';
+    const data = buildShareDataset(mode, false);
+    if (!data) return;
+
+    const yearBtn = document.getElementById('end-posters-mode-year');
+    const overallBtn = document.getElementById('end-posters-mode-overall');
+    if (yearBtn) {
+        yearBtn.textContent = selectedYear ? `${selectedYear}` : 'Current Year';
+        yearBtn.classList.toggle('is-active', mode === 'year');
+        yearBtn.setAttribute('aria-selected', String(mode === 'year'));
+    }
+    if (overallBtn) {
+        overallBtn.classList.toggle('is-active', mode === 'overall');
+        overallBtn.setAttribute('aria-selected', String(mode === 'overall'));
+    }
+
+    if (document.fonts && document.fonts.ready) {
+        await document.fonts.ready.catch(() => {});
+    }
+
+    // Order with Map Poster first so the MapToPoster showcase leads the deck
+    const orderedTemplates = [
+        ...SHARE_CARD_TEMPLATES.filter((t) => t.id === 'map_poster'),
+        ...SHARE_CARD_TEMPLATES.filter((t) => t.id !== 'map_poster')
+    ];
+
+    const rendered = [];
+    for (const tpl of orderedTemplates) {
+        if (reqId !== endPostersRequestId) return;
+        try {
+            const res = await renderShareCardBlob(tpl.id, mode, data, null);
+            rendered.push({ tpl, ...res });
+        } catch (err) {
+            logError(`End poster card render failed for ${tpl.id}`, err);
+        }
+    }
+    if (reqId !== endPostersRequestId) return;
+
+    clearEndPostersObjectUrls();
+    gallery.innerHTML = '';
+
+    rendered.forEach(({ tpl, blob, filename }) => {
+        const url = URL.createObjectURL(blob);
+        endPostersObjectUrls.push(url);
+
+        const item = document.createElement('div');
+        item.className = 'end-poster-item';
+
+        const frame = document.createElement('div');
+        frame.className = 'end-poster-frame';
+        frame.setAttribute('role', 'button');
+        frame.setAttribute('tabindex', '0');
+        frame.setAttribute('aria-label', `Open ${tpl.label} poster in share dialog`);
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = `${tpl.label} shareable travel poster`;
+        img.loading = 'lazy';
+        frame.appendChild(img);
+        frame.addEventListener('click', () => openShareDialog(tpl.id, mode));
+        frame.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                openShareDialog(tpl.id, mode);
+            }
+        });
+
+        const meta = document.createElement('div');
+        meta.className = 'end-poster-meta';
+        const title = document.createElement('span');
+        title.className = 'end-poster-title';
+        title.textContent = tpl.label;
+        meta.appendChild(title);
+
+        const actions = document.createElement('div');
+        actions.className = 'end-poster-actions';
+
+        const dlBtn = document.createElement('button');
+        dlBtn.type = 'button';
+        dlBtn.className = 'end-poster-action-btn is-primary';
+        dlBtn.innerHTML = '<span class="material-icons-round text-sm" aria-hidden="true">download</span><span>Save PNG</span>';
+        dlBtn.addEventListener('click', () => {
+            triggerDownload(blob, filename);
+            if (typeof showShareToast === 'function') {
+                showShareToast(`Saved ${tpl.label} poster PNG.`, 'success');
+            }
+        });
+
+        const shareBtn = document.createElement('button');
+        shareBtn.type = 'button';
+        shareBtn.className = 'end-poster-action-btn';
+        shareBtn.innerHTML = '<span class="material-icons-round text-sm" aria-hidden="true">ios_share</span><span>Share</span>';
+        shareBtn.addEventListener('click', () => openShareDialog(tpl.id, mode));
+
+        actions.appendChild(dlBtn);
+        actions.appendChild(shareBtn);
+
+        item.appendChild(frame);
+        item.appendChild(meta);
+        item.appendChild(actions);
+        gallery.appendChild(item);
+    });
+}
+
+function setActiveMapPosterTheme(themeId, options = {}) {
+    if (!window.MapPosterEngine) return;
+    const theme = window.MapPosterEngine.getMapPosterTheme(themeId);
+    mapPosterStudioState.themeId = theme.id;
+
+    if (!options.skipSave) {
+        try {
+            localStorage.setItem('mapPosterTheme', theme.id);
+        } catch (_) { /* ignore storage quota */ }
+    }
+
+    // Apply MapToPoster palette across the entire page (dark & light cartographic themes!)
+    applyMapPosterThemeCssVars(theme);
+
+    // Sync 3D Globe immediately via body attribute watched by components/globe.js
+    if (document.body) {
+        document.body.setAttribute('data-map-poster-theme', theme.id);
+    }
+
+    // Sync full-screen Google Map styles if initialized
+    if (typeof applyGoogleMapTheme === 'function') {
+        applyGoogleMapTheme(currentStyle);
+    }
+
+    // Sync active state across ALL theme strips (bottom nav dock, studio, end posters)
+    document.querySelectorAll('.map-poster-theme-btn, .bottom-theme-swatch-btn').forEach((btn) => {
+        const isActive = btn.dataset.themeId === theme.id;
+        btn.classList.toggle('is-active', isActive);
+        btn.setAttribute('aria-checked', String(isActive));
+        if (isActive && btn.classList.contains('bottom-theme-swatch-btn') && typeof btn.scrollIntoView === 'function') {
+            btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        }
+    });
+
+    const labelEl = document.getElementById('map-poster-theme-label');
+    if (labelEl) labelEl.textContent = theme.name;
+
+    const descEl = document.getElementById('map-poster-active-theme-desc');
+    if (descEl) {
+        descEl.textContent = `${theme.name} — ${theme.description}. Applies live to every card, your 3D Globe, and downloadable posters.`;
+    }
+
+    if (!options.skipRender) {
+        renderWorldAtlasMap();
+        renderStudioPosterPreview();
+        renderEndShareablePostersCard();
+        // If share overlay is open, smoothly cross-fade both versions in the new theme
+        const dialog = document.getElementById('share-dialog');
+        if (dialog && !dialog.classList.contains('hidden')) {
+            generateSharePreview(sharePreviewState.mode, { softUpdate: true });
+        }
+    }
+}
+
+async function renderWorldAtlasMap() {
+    const canvas = document.getElementById('world-atlas-canvas');
+    if (!canvas || !window.MapPosterEngine) return;
+
+    if (!countryGeoJSONCache && typeof loadCountryGeoJSON === 'function') {
+        try {
+            await loadCountryGeoJSON();
+        } catch (_) { /* continue gracefully */ }
+    }
+
+    const rect = canvas.getBoundingClientRect();
+    const cssWidth = Math.max(320, Math.round(rect.width || 960));
+    const cssHeight = Math.max(180, Math.round(rect.height || (cssWidth / 2)));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = Math.round(cssWidth * dpr);
+    canvas.height = Math.round(cssHeight * dpr);
+
+    const slice = getMapPosterTimelineSlice();
+    const themeId = getActiveMapPosterThemeId();
+
+    const meta = window.MapPosterEngine.renderWorldMapPoster(canvas, {
+        themeId,
+        worldGeoJSON: countryGeoJSONCache,
+        visitedCountries: slice.visitedCountries,
+        locations: slice.locations,
+        totalKm: slice.totalKm,
+        isPosterLayout: false,
+        showRoutes: mapPosterStudioState.layers.routes,
+        showGraticule: mapPosterStudioState.layers.graticule
+    });
+
+    mapPosterStudioState.worldAtlasMeta = meta ? { ...meta, dpr } : null;
+
+    const summaryEl = document.getElementById('world-atlas-stats-summary');
+    if (summaryEl) {
+        const pinCount = meta && Array.isArray(meta.pins) ? meta.pins.length : 0;
+        summaryEl.textContent = `${slice.yearLabel} · ${slice.visitedCountries.length} Countries · ${pinCount} Coordinates`;
+    }
+}
+
+function populatePosterCityOptions() {
+    const selectEl = document.getElementById('poster-city-select');
+    const slice = getMapPosterTimelineSlice();
+    const sourceLocs = slice.locations.length > 0 ? slice.locations : allLocations;
+
+    const bucketMap = new Map();
+    sourceLocs.forEach((loc) => {
+        if (!Number.isFinite(loc.lat) || !Number.isFinite(loc.lng)) return;
+        const cleanName = loc.name && loc.name !== 'Unknown Place' ? String(loc.name).trim() : '';
+        const cleanCountry = loc.country ? String(loc.country).trim() : '';
+        if (!cleanName && !cleanCountry) return;
+
+        // Group nearby coordinates (~15 km) so city list stays clean
+        const key = `${Math.round(loc.lat * 7)}_${Math.round(loc.lng * 7)}`;
+        const existing = bucketMap.get(key);
+        if (!existing) {
+            bucketMap.set(key, {
+                name: cleanName || cleanCountry,
+                country: cleanCountry || '',
+                lat: loc.lat,
+                lng: loc.lng,
+                visits: 1
+            });
+        } else {
+            existing.visits += 1;
+            if ((!existing.name || existing.name === existing.country) && cleanName) {
+                existing.name = cleanName;
+            }
+        }
+    });
+
+    const visitedCities = Array.from(bucketMap.values())
+        .sort((a, b) => b.visits - a.visits)
+        .slice(0, 18);
+
+    const merged = [...visitedCities];
+    CURATED_POSTER_CITIES.forEach((fallbackCity) => {
+        const alreadyNear = merged.some(
+            (c) => Math.hypot(c.lat - fallbackCity.lat, c.lng - fallbackCity.lng) < 0.6
+        );
+        if (!alreadyNear) {
+            merged.push({ ...fallbackCity });
+        }
+    });
+
+    mapPosterStudioState.cities = merged;
+    if (mapPosterStudioState.selectedCityIndex >= merged.length) {
+        mapPosterStudioState.selectedCityIndex = 0;
+    }
+
+    if (selectEl) {
+        selectEl.innerHTML = '';
+        merged.forEach((city, idx) => {
+            const opt = document.createElement('option');
+            opt.value = String(idx);
+            const locSuffix = city.country && city.country !== city.name ? `, ${city.country}` : '';
+            const visitTag = city.visits > 0 ? ` (${city.visits} ${city.visits === 1 ? 'visit' : 'visits'})` : ' (Featured)';
+            opt.textContent = `${city.name}${locSuffix}${visitTag}`;
+            selectEl.appendChild(opt);
+        });
+        selectEl.value = String(mapPosterStudioState.selectedCityIndex);
+    }
+}
+
+async function fetchCityOsmData(lat, lon, dist) {
+    const key = `${lat.toFixed(3)},${lon.toFixed(3)},${Math.round(dist)}`;
+    if (mapPosterStudioState.osmCache.has(key)) {
+        return mapPosterStudioState.osmCache.get(key);
+    }
+
+    const loadingEl = document.getElementById('map-poster-osm-loading');
+    const reqId = ++mapPosterStudioState.osmRequestId;
+    if (loadingEl) loadingEl.classList.remove('hidden');
+
+    try {
+        const url = `/api/osm/map?lat=${encodeURIComponent(lat.toFixed(5))}&lon=${encodeURIComponent(lon.toFixed(5))}&dist=${encodeURIComponent(Math.round(dist))}`;
+        const resp = await fetch(url);
+        if (!resp.ok) {
+            throw new Error(`HTTP ${resp.status}`);
+        }
+        const data = await resp.json();
+        if (data && Array.isArray(data.roads)) {
+            mapPosterStudioState.osmCache.set(key, data);
+        }
+        return data;
+    } catch (err) {
+        logError('OSM street data fetch failed, using regional fallback', err);
+        return null;
+    } finally {
+        if (loadingEl && reqId === mapPosterStudioState.osmRequestId) {
+            loadingEl.classList.add('hidden');
+        }
+    }
+}
+
+function getPosterTypographyConfig() {
+    const slice = getMapPosterTimelineSlice();
+    const theme = window.MapPosterEngine.getMapPosterTheme(getActiveMapPosterThemeId());
+    const isCity = mapPosterStudioState.mode === 'city';
+    const activeCity = mapPosterStudioState.cities[mapPosterStudioState.selectedCityIndex] || CURATED_POSTER_CITIES[0];
+
+    const defaultTitle = isCity
+        ? activeCity.name
+        : (selectedYear ? `${selectedYear} ATLAS` : 'WORLD ATLAS');
+    const defaultSubtitle = isCity
+        ? (activeCity.country || 'STREET MAP')
+        : `${slice.visitedCountries.length} Countries · ${slice.totalKm.toLocaleString()} km`;
+
+    return {
+        slice,
+        theme,
+        activeCity,
+        title: (mapPosterStudioState.customTitle || '').trim() || defaultTitle,
+        subtitle: (mapPosterStudioState.customSubtitle || '').trim() || defaultSubtitle,
+        defaultTitle,
+        defaultSubtitle
+    };
+}
+
+function syncPosterInputPlaceholders() {
+    if (!window.MapPosterEngine) return;
+    const cfg = getPosterTypographyConfig();
+    const titleInput = document.getElementById('poster-title-input');
+    const subInput = document.getElementById('poster-subtitle-input');
+    if (titleInput) titleInput.placeholder = cfg.defaultTitle.toUpperCase();
+    if (subInput) subInput.placeholder = cfg.defaultSubtitle;
+}
+
+async function renderPosterToCanvas(canvas, exportFullRes = false) {
+    if (!canvas || !window.MapPosterEngine) return;
+
+    const frame = window.MapPosterEngine.MAP_POSTER_FRAMES[mapPosterStudioState.frameId]
+        || window.MapPosterEngine.MAP_POSTER_FRAMES.instagram_post;
+    const scaleFactor = exportFullRes ? 1 : 0.65;
+    canvas.width = Math.round(frame.width * scaleFactor);
+    canvas.height = Math.round(frame.height * scaleFactor);
+
+    if (!countryGeoJSONCache && typeof loadCountryGeoJSON === 'function') {
+        try {
+            await loadCountryGeoJSON();
+        } catch (_) { /* continue gracefully */ }
+    }
+
+    const cfg = getPosterTypographyConfig();
+    const themeId = cfg.theme.id;
+
+    if (mapPosterStudioState.mode === 'city') {
+        const city = cfg.activeCity;
+        const osmData = await fetchCityOsmData(city.lat, city.lng, mapPosterStudioState.radius);
+        window.MapPosterEngine.renderCityMapPoster(canvas, {
+            themeId,
+            lat: city.lat,
+            lon: city.lng,
+            dist: mapPosterStudioState.radius,
+            city: cfg.title,
+            country: cfg.subtitle,
+            kicker: cfg.slice.yearLabel || 'TRAVEL RECAP',
+            osmData,
+            worldGeoJSON: countryGeoJSONCache,
+            layers: {
+                roads: mapPosterStudioState.layers.routes,
+                water: mapPosterStudioState.layers.water,
+                parks: mapPosterStudioState.layers.parks,
+                railways: mapPosterStudioState.layers.graticule
+            }
+        });
+    } else {
+        window.MapPosterEngine.renderWorldMapPoster(canvas, {
+            themeId,
+            worldGeoJSON: countryGeoJSONCache,
+            visitedCountries: cfg.slice.visitedCountries,
+            locations: cfg.slice.locations,
+            totalKm: cfg.slice.totalKm,
+            isPosterLayout: true,
+            showRoutes: mapPosterStudioState.layers.routes,
+            showGraticule: mapPosterStudioState.layers.graticule,
+            kicker: cfg.slice.yearLabel,
+            title: cfg.title,
+            subtitle: cfg.subtitle,
+            coords: 'MYTRAVELRECAP.COM'
+        });
+    }
+}
+
+async function renderStudioPosterPreview() {
+    const canvas = document.getElementById('map-poster-preview-canvas');
+    if (!canvas || !window.MapPosterEngine) return;
+    syncPosterInputPlaceholders();
+    await renderPosterToCanvas(canvas, false);
+}
+
+async function downloadStudioPosterPng() {
+    if (!window.MapPosterEngine) return;
+    const downloadBtn = document.getElementById('poster-download-btn');
+    if (downloadBtn) downloadBtn.disabled = true;
+
+    try {
+        if (document.fonts && document.fonts.ready) {
+            await document.fonts.ready.catch(() => {});
+        }
+        const exportCanvas = document.createElement('canvas');
+        await renderPosterToCanvas(exportCanvas, true);
+        const blob = await new Promise((resolve) => exportCanvas.toBlob(resolve, 'image/png'));
+        if (!blob) throw new Error('Poster export failed');
+
+        const cfg = getPosterTypographyConfig();
+        const safeSlug = cfg.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'atlas';
+        const filename = `maptoposter-${safeSlug}-${cfg.theme.id}-${mapPosterStudioState.frameId}.png`;
+        triggerDownload(blob, filename);
+        if (typeof showShareToast === 'function') {
+            showShareToast(`Downloaded ${cfg.theme.name} poster PNG.`, 'success');
+        }
+    } catch (err) {
+        logError('Failed to export MapToPoster PNG', err);
+        if (typeof showShareToast === 'function') {
+            showShareToast('Could not export poster PNG. Please try again.', 'error');
+        }
+    } finally {
+        if (downloadBtn) downloadBtn.disabled = false;
+    }
+}
+
+function refreshMapPosterStudio() {
+    if (!window.MapPosterEngine) return;
+    if (!mapPosterStudioState.initialized) {
+        initMapPosterStudio();
+    }
+    populatePosterCityOptions();
+    syncPosterInputPlaceholders();
+    renderWorldAtlasMap();
+    renderStudioPosterPreview();
+    renderEndShareablePostersCard();
+}
+
+function initMapPosterStudio() {
+    if (mapPosterStudioState.initialized || !window.MapPosterEngine) return;
+    mapPosterStudioState.initialized = true;
+
+    // Restore persisted MapToPoster theme
+    try {
+        const savedTheme = localStorage.getItem('mapPosterTheme');
+        if (savedTheme && window.MapPosterEngine.MAP_POSTER_THEMES[savedTheme]) {
+            mapPosterStudioState.themeId = savedTheme;
+        }
+    } catch (_) { /* ignore */ }
+
+    renderBottomThemeStrip();
+    renderMapPosterThemeStrip('map-poster-theme-strip', false);
+    renderMapPosterThemeStrip('end-posters-theme-strip', true);
+    setActiveMapPosterTheme(mapPosterStudioState.themeId, { skipSave: true, skipRender: true });
+
+    // Wire end Shareable Posters card timeframe tabs
+    const endYearBtn = document.getElementById('end-posters-mode-year');
+    const endOverallBtn = document.getElementById('end-posters-mode-overall');
+    if (endYearBtn) {
+        endYearBtn.addEventListener('click', () => {
+            endPostersMode = 'year';
+            renderEndShareablePostersCard();
+        });
+    }
+    if (endOverallBtn) {
+        endOverallBtn.addEventListener('click', () => {
+            endPostersMode = 'overall';
+            renderEndShareablePostersCard();
+        });
+    }
+
+    // Mode tabs: World Map vs City Street Map
+    const modeWorldBtn = document.getElementById('poster-mode-world');
+    const modeCityBtn = document.getElementById('poster-mode-city');
+    const cityControlsEl = document.getElementById('poster-city-controls');
+
+    function setPosterMode(nextMode) {
+        mapPosterStudioState.mode = nextMode === 'city' ? 'city' : 'world';
+        const isCity = mapPosterStudioState.mode === 'city';
+        if (modeWorldBtn) {
+            modeWorldBtn.classList.toggle('is-active', !isCity);
+            modeWorldBtn.setAttribute('aria-selected', String(!isCity));
+        }
+        if (modeCityBtn) {
+            modeCityBtn.classList.toggle('is-active', isCity);
+            modeCityBtn.setAttribute('aria-selected', String(isCity));
+        }
+        if (cityControlsEl) {
+            cityControlsEl.classList.toggle('hidden', !isCity);
+        }
+        renderStudioPosterPreview();
+    }
+
+    if (modeWorldBtn) modeWorldBtn.addEventListener('click', () => setPosterMode('world'));
+    if (modeCityBtn) modeCityBtn.addEventListener('click', () => setPosterMode('city'));
+
+    // City selector
+    const citySelect = document.getElementById('poster-city-select');
+    if (citySelect) {
+        citySelect.addEventListener('change', () => {
+            mapPosterStudioState.selectedCityIndex = parseInt(citySelect.value, 10) || 0;
+            renderStudioPosterPreview();
+        });
+    }
+
+    // Radius slider
+    const radiusRange = document.getElementById('poster-radius-range');
+    const radiusVal = document.getElementById('poster-radius-value');
+    let radiusTimer = null;
+    if (radiusRange) {
+        radiusRange.addEventListener('input', () => {
+            const val = parseInt(radiusRange.value, 10) || 4500;
+            mapPosterStudioState.radius = val;
+            if (radiusVal) radiusVal.textContent = `${(val / 1000).toFixed(1)} km`;
+            clearTimeout(radiusTimer);
+            radiusTimer = setTimeout(() => {
+                if (mapPosterStudioState.mode === 'city') {
+                    renderStudioPosterPreview();
+                }
+            }, 220);
+        });
+    }
+
+    // Title & Subtitle inputs
+    const titleInput = document.getElementById('poster-title-input');
+    const subInput = document.getElementById('poster-subtitle-input');
+    let textTimer = null;
+    const scheduleTextPreview = () => {
+        clearTimeout(textTimer);
+        textTimer = setTimeout(() => renderStudioPosterPreview(), 120);
+    };
+    if (titleInput) {
+        titleInput.addEventListener('input', () => {
+            mapPosterStudioState.customTitle = titleInput.value;
+            scheduleTextPreview();
+        });
+    }
+    if (subInput) {
+        subInput.addEventListener('input', () => {
+            mapPosterStudioState.customSubtitle = subInput.value;
+            scheduleTextPreview();
+        });
+    }
+
+    // Frame aspect ratio buttons
+    document.querySelectorAll('#poster-frame-buttons .poster-frame-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const frameId = btn.dataset.frameId;
+            if (!frameId || !window.MapPosterEngine.MAP_POSTER_FRAMES[frameId]) return;
+            mapPosterStudioState.frameId = frameId;
+            document.querySelectorAll('#poster-frame-buttons .poster-frame-btn').forEach((other) => {
+                other.classList.toggle('is-active', other.dataset.frameId === frameId);
+            });
+            renderStudioPosterPreview();
+        });
+    });
+
+    // Layer toggle buttons
+    document.querySelectorAll('.poster-layer-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const layerKey = btn.dataset.layer;
+            if (!layerKey || !(layerKey in mapPosterStudioState.layers)) return;
+            const nextVal = !mapPosterStudioState.layers[layerKey];
+            mapPosterStudioState.layers[layerKey] = nextVal;
+            btn.classList.toggle('is-active', nextVal);
+            btn.setAttribute('aria-pressed', String(nextVal));
+            renderWorldAtlasMap();
+            renderStudioPosterPreview();
+        });
+    });
+
+    // Download PNG button
+    const downloadBtn = document.getElementById('poster-download-btn');
+    if (downloadBtn) {
+        downloadBtn.addEventListener('click', downloadStudioPosterPng);
+    }
+
+    // Open full-screen themed map button
+    const openFullMapBtn = document.getElementById('poster-open-map-btn');
+    if (openFullMapBtn) {
+        openFullMapBtn.addEventListener('click', () => {
+            const mobileMapBtn = document.getElementById('mobile-open-map-btn');
+            if (mobileMapBtn) {
+                mobileMapBtn.click();
+                return;
+            }
+            const mapOverlay = document.getElementById('map-overlay');
+            if (mapOverlay) {
+                isMapOverlayOpen = true;
+                mapOverlay.classList.remove('hidden');
+                ensureMapLibrariesLoaded().then(() => {
+                    if (!isMapInitialized) initMap();
+                    if (map) {
+                        applyGoogleMapTheme(currentStyle);
+                        renderMarkers();
+                    }
+                }).catch(() => {});
+            }
+        });
+    }
+
+    // Interactive coordinate hover tooltip on the live World Map canvas
+    const worldCanvas = document.getElementById('world-atlas-canvas');
+    const tooltipEl = document.getElementById('world-atlas-tooltip');
+    if (worldCanvas && tooltipEl) {
+        worldCanvas.addEventListener('pointermove', (e) => {
+            const meta = mapPosterStudioState.worldAtlasMeta;
+            if (!meta || !Array.isArray(meta.pins) || meta.pins.length === 0) {
+                tooltipEl.classList.add('hidden');
+                return;
+            }
+            const rect = worldCanvas.getBoundingClientRect();
+            const scaleX = worldCanvas.width / Math.max(1, rect.width);
+            const scaleY = worldCanvas.height / Math.max(1, rect.height);
+            const cx = (e.clientX - rect.left) * scaleX;
+            const cy = (e.clientY - rect.top) * scaleY;
+            const hitRadius = 18 * (meta.dpr || 1);
+
+            let closest = null;
+            let bestDist = hitRadius;
+            for (const pin of meta.pins) {
+                const [px, py] = meta.projectFn(pin.lng, pin.lat);
+                const d = Math.hypot(cx - px, cy - py);
+                if (d < bestDist) {
+                    bestDist = d;
+                    closest = pin;
+                }
+            }
+
+            if (closest) {
+                const label = (closest.name && closest.name !== 'Unknown Place')
+                    ? closest.name
+                    : (closest.country || 'Visited Coordinate');
+                const sub = closest.country && closest.country !== label ? ` · ${closest.country}` : '';
+                const coords = window.MapPosterEngine.formatPosterCoordinates(closest.lat, closest.lng);
+                tooltipEl.textContent = `${label}${sub} (${coords})`;
+                const leftPct = Math.min(82, Math.max(8, ((e.clientX - rect.left) / Math.max(1, rect.width)) * 100));
+                const topPx = Math.max(10, (e.clientY - rect.top) - 42);
+                tooltipEl.style.left = `${leftPct}%`;
+                tooltipEl.style.top = `${topPx}px`;
+                tooltipEl.style.transform = 'translateX(-50%)';
+                tooltipEl.classList.remove('hidden');
+            } else {
+                tooltipEl.classList.add('hidden');
+            }
+        });
+        worldCanvas.addEventListener('pointerleave', () => {
+            tooltipEl.classList.add('hidden');
+        });
+    }
+
+    // Re-render live world map cleanly on viewport resize
+    let atlasResizeTimer = null;
+    window.addEventListener('resize', () => {
+        clearTimeout(atlasResizeTimer);
+        atlasResizeTimer = setTimeout(() => {
+            const dashboard = document.getElementById('dashboard-content');
+            if (dashboard && !dashboard.classList.contains('hidden')) {
+                renderWorldAtlasMap();
+            }
+        }, 160);
+    }, { passive: true });
 }

@@ -1,23 +1,37 @@
 #!/usr/bin/env node
 /**
- * Injects environment variables into config.js at build time.
- * Used on Vercel: set GOOGLE_PLACES_API_KEY in Project Settings → Environment Variables.
+ * Injects environment variables into config.js at build time for static deployments (e.g. Vercel).
+ * Set GOOGLE_MAPS_API_KEY (or VITE_GOOGLE_MAPS_API_KEY / GOOGLE_PLACES_API_KEY) in Vercel Project Settings -> Environment Variables.
  */
 
 const fs = require('fs');
 const path = require('path');
 
-const key = (process.env.GOOGLE_PLACES_API_KEY || '').trim();
+const isStaticBuildEnv = Boolean(
+    process.env.VERCEL ||
+    process.env.NETLIFY ||
+    process.env.CF_PAGES ||
+    process.env.GITHUB_ACTIONS ||
+    process.env.CI ||
+    process.env.INJECT_CONFIG_ENV === 'true'
+);
+
+const key = (
+    process.env.GOOGLE_MAPS_API_KEY ||
+    process.env.VITE_GOOGLE_MAPS_API_KEY ||
+    process.env.GOOGLE_PLACES_API_KEY ||
+    ''
+).trim();
 const configPath = path.join(__dirname, '..', 'config.js');
 
-// Only overwrite config.js when the env var is set (e.g. on Vercel). Locally, keep config.js as-is.
-if (!key) {
-    console.log('GOOGLE_PLACES_API_KEY not set; leaving config.js unchanged');
+// Only overwrite config.js during static deployment builds (e.g. Vercel) when a key is provided.
+// Locally and in AI Studio dev/preview (which serves /api/maps/config), keep config.js clean without secrets.
+if (!isStaticBuildEnv || !key) {
+    console.log('Skipping config.js key injection; leaving config.js unchanged');
     process.exit(0);
 }
 
-const content = `// App config – edit values here (loaded before script.js)
-// GOOGLE_PLACES_API_KEY is injected at build time from env (e.g. Vercel).
+const content = `// App config – generated at build time (loaded before script.js)
 window.__APP_CONFIG__ = {
     MARKER_CLUSTER_THRESHOLD: 500,
     HEATMAP_THRESHOLD: 500,
@@ -28,10 +42,12 @@ window.__APP_CONFIG__ = {
     SHARE_IMAGE_HEIGHT: 1920,
     DATA_DEMO_URL: 'data/demo.json',
     GEOJSON_COUNTRIES_URL: 'data/countries.geojson',
-    /** Optional: Google Places API (New) key for favorite-spot details (address, photo). If empty, only "Open in Google Maps" link is shown. */
+    /** Google Maps Platform API key injected at build time from environment variables. */
+    GOOGLE_MAPS_API_KEY: ${JSON.stringify(key)},
+    /** Legacy alias kept for backward compatibility. */
     GOOGLE_PLACES_API_KEY: ${JSON.stringify(key)}
 };
 `;
 
 fs.writeFileSync(configPath, content, 'utf8');
-console.log('config.js written (GOOGLE_PLACES_API_KEY from env)');
+console.log('config.js written with Google Maps Platform API key from environment');

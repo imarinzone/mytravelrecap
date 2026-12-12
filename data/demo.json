@@ -1,28 +1,477 @@
 {
   "semanticSegments": [
-    {"startTime":"2020-03-10T09:00:00Z","endTime":"2020-03-10T18:00:00Z","country":"United States","visit":{"hierarchyLevel":1,"probability":0.92,"topCandidate":{"placeId":"demo-nyc","semanticType":"LOCALITY","placeLocation":{"name":"New York City","latLng":"40.712800°, -74.006000°","address":"New York, NY, USA"}}}},
-    {"startTime":"2020-06-22T10:30:00Z","endTime":"2020-06-22T15:45:00Z","country":"France","visit":{"hierarchyLevel":1,"probability":0.87,"topCandidate":{"placeId":"demo-paris","semanticType":"LOCALITY","placeLocation":{"name":"Paris","latLng":"48.856600°, 2.352200°","address":"Paris, France"}}}},
-    {"startTime":"2020-07-01T07:00:00Z","endTime":"2020-07-01T11:00:00Z","activity":{"distanceMeters":185000,"topCandidate":{"type":"IN_PASSENGER_VEHICLE"}}},
-    {"startTime":"2020-10-12T12:00:00Z","endTime":"2020-10-12T15:00:00Z","activity":{"distanceMeters":12000,"topCandidate":{"type":"WALKING"}}},
-    {"startTime":"2021-03-10T09:00:00Z","endTime":"2021-03-10T18:00:00Z","country":"France","visit":{"hierarchyLevel":1,"probability":0.92,"topCandidate":{"placeId":"demo-paris","semanticType":"LOCALITY","placeLocation":{"name":"Paris","latLng":"48.856600°, 2.352200°","address":"Paris, France"}}}},
-    {"startTime":"2021-06-22T10:30:00Z","endTime":"2021-06-22T15:45:00Z","country":"Japan","visit":{"hierarchyLevel":1,"probability":0.87,"topCandidate":{"placeId":"demo-tokyo","semanticType":"LOCALITY","placeLocation":{"name":"Tokyo","latLng":"35.676200°, 139.650300°","address":"Tokyo, Japan"}}}},
-    {"startTime":"2021-07-01T07:00:00Z","endTime":"2021-07-01T11:00:00Z","activity":{"distanceMeters":12000,"topCandidate":{"type":"WALKING"}}},
-    {"startTime":"2021-10-12T12:00:00Z","endTime":"2021-10-12T15:00:00Z","activity":{"distanceMeters":920000,"topCandidate":{"type":"FLYING"}}},
-    {"startTime":"2022-03-10T09:00:00Z","endTime":"2022-03-10T18:00:00Z","country":"Japan","visit":{"hierarchyLevel":1,"probability":0.92,"topCandidate":{"placeId":"demo-tokyo","semanticType":"LOCALITY","placeLocation":{"name":"Tokyo","latLng":"35.676200°, 139.650300°","address":"Tokyo, Japan"}}}},
-    {"startTime":"2022-06-22T10:30:00Z","endTime":"2022-06-22T15:45:00Z","country":"India","visit":{"hierarchyLevel":1,"probability":0.87,"topCandidate":{"placeId":"demo-delhi","semanticType":"LOCALITY","placeLocation":{"name":"New Delhi","latLng":"28.613900°, 77.209000°","address":"New Delhi, India"}}}},
-    {"startTime":"2022-07-01T07:00:00Z","endTime":"2022-07-01T11:00:00Z","activity":{"distanceMeters":920000,"topCandidate":{"type":"FLYING"}}},
-    {"startTime":"2022-10-12T12:00:00Z","endTime":"2022-10-12T15:00:00Z","activity":{"distanceMeters":45000,"topCandidate":{"type":"IN_TRAIN"}}},
-    {"startTime":"2023-03-10T09:00:00Z","endTime":"2023-03-10T18:00:00Z","country":"India","visit":{"hierarchyLevel":1,"probability":0.92,"topCandidate":{"placeId":"demo-delhi","semanticType":"LOCALITY","placeLocation":{"name":"New Delhi","latLng":"28.613900°, 77.209000°","address":"New Delhi, India"}}}},
-    {"startTime":"2023-06-22T10:30:00Z","endTime":"2023-06-22T15:45:00Z","country":"United Kingdom","visit":{"hierarchyLevel":1,"probability":0.87,"topCandidate":{"placeId":"demo-london","semanticType":"LOCALITY","placeLocation":{"name":"London","latLng":"51.507400°, -0.127800°","address":"London, UK"}}}},
-    {"startTime":"2023-07-01T07:00:00Z","endTime":"2023-07-01T11:00:00Z","activity":{"distanceMeters":45000,"topCandidate":{"type":"IN_TRAIN"}}},
-    {"startTime":"2023-10-12T12:00:00Z","endTime":"2023-10-12T15:00:00Z","activity":{"distanceMeters":185000,"topCandidate":{"type":"IN_PASSENGER_VEHICLE"}}},
-    {"startTime":"2024-03-10T09:00:00Z","endTime":"2024-03-10T18:00:00Z","country":"United Kingdom","visit":{"hierarchyLevel":1,"probability":0.92,"topCandidate":{"placeId":"demo-london","semanticType":"LOCALITY","placeLocation":{"name":"London","latLng":"51.507400°, -0.127800°","address":"London, UK"}}}},
-    {"startTime":"2024-06-22T10:30:00Z","endTime":"2024-06-22T15:45:00Z","country":"United States","visit":{"hierarchyLevel":1,"probability":0.87,"topCandidate":{"placeId":"demo-nyc","semanticType":"LOCALITY","placeLocation":{"name":"New York City","latLng":"40.712800°, -74.006000°","address":"New York, NY, USA"}}}},
-    {"startTime":"2024-07-01T07:00:00Z","endTime":"2024-07-01T11:00:00Z","activity":{"distanceMeters":185000,"topCandidate":{"type":"IN_PASSENGER_VEHICLE"}}},
-    {"startTime":"2024-10-12T12:00:00Z","endTime":"2024-10-12T15:00:00Z","activity":{"distanceMeters":12000,"topCandidate":{"type":"WALKING"}}},
-    {"startTime":"2025-03-10T09:00:00Z","endTime":"2025-03-10T18:00:00Z","country":"United States","visit":{"hierarchyLevel":1,"probability":0.92,"topCandidate":{"placeId":"demo-nyc","semanticType":"LOCALITY","placeLocation":{"name":"New York City","latLng":"40.712800°, -74.006000°","address":"New York, NY, USA"}}}},
-    {"startTime":"2025-06-22T10:30:00Z","endTime":"2025-06-22T15:45:00Z","country":"France","visit":{"hierarchyLevel":1,"probability":0.87,"topCandidate":{"placeId":"demo-paris","semanticType":"LOCALITY","placeLocation":{"name":"Paris","latLng":"48.856600°, 2.352200°","address":"Paris, France"}}}},
-    {"startTime":"2025-07-01T07:00:00Z","endTime":"2025-07-01T11:00:00Z","activity":{"distanceMeters":920000,"topCandidate":{"type":"FLYING"}}},
-    {"startTime":"2025-10-12T12:00:00Z","endTime":"2025-10-12T15:00:00Z","activity":{"distanceMeters":45000,"topCandidate":{"type":"IN_TRAIN"}}}
+    {
+      "startTime": "2023-02-10T08:00:00Z",
+      "endTime": "2023-02-12T18:00:00Z",
+      "visit": {
+        "probability": 0.96,
+        "topCandidate": {
+          "placeId": "ChIJd8BlQ2BZwokRAFUEcm_qrcA",
+          "semanticType": "INFERRED_HOME",
+          "placeLocation": {
+            "latLng": "40.7128°, -74.0060°",
+            "name": "New York"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2023-03-14T11:00:00Z",
+      "endTime": "2023-03-14T18:45:00Z",
+      "activity": {
+        "start": { "latLng": "40.6413°, -73.7781°" },
+        "end": { "latLng": "51.4700°, -0.4543°" },
+        "distanceMeters": 5540000,
+        "topCandidate": { "type": "FLYING", "probability": 0.99 }
+      }
+    },
+    {
+      "startTime": "2023-03-14T20:00:00Z",
+      "endTime": "2023-03-18T11:00:00Z",
+      "visit": {
+        "probability": 0.95,
+        "topCandidate": {
+          "placeId": "ChIJdd4hrwug2EcRmSrV3Vo6llI",
+          "placeLocation": {
+            "latLng": "51.5074°, -0.1278°",
+            "name": "London"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2023-03-18T12:00:00Z",
+      "endTime": "2023-03-18T14:30:00Z",
+      "activity": {
+        "start": { "latLng": "51.5319°, -0.1263°" },
+        "end": { "latLng": "48.8809°, 2.3553°" },
+        "distanceMeters": 456000,
+        "topCandidate": { "type": "IN_TRAIN", "probability": 0.97 }
+      }
+    },
+    {
+      "startTime": "2023-03-18T15:00:00Z",
+      "endTime": "2023-03-22T10:00:00Z",
+      "visit": {
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "ChIJD7fiBh9u5kcRYJSMaMOCCwQ",
+          "placeLocation": {
+            "latLng": "48.8566°, 2.3522°",
+            "name": "Paris"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2023-03-20T09:00:00Z",
+      "endTime": "2023-03-20T12:15:00Z",
+      "activity": {
+        "start": { "latLng": "48.8566°, 2.3522°" },
+        "end": { "latLng": "48.8606°, 2.3376°" },
+        "distanceMeters": 14800,
+        "topCandidate": { "type": "WALKING", "probability": 0.94 }
+      }
+    },
+    {
+      "startTime": "2023-06-05T08:00:00Z",
+      "endTime": "2023-06-05T15:00:00Z",
+      "activity": {
+        "start": { "latLng": "48.8566°, 2.3522°" },
+        "end": { "latLng": "41.9028°, 12.4964°" },
+        "distanceMeters": 1106000,
+        "topCandidate": { "type": "IN_PASSENGER_VEHICLE", "probability": 0.92 }
+      }
+    },
+    {
+      "startTime": "2023-06-05T16:00:00Z",
+      "endTime": "2023-06-10T10:00:00Z",
+      "visit": {
+        "probability": 0.95,
+        "topCandidate": {
+          "placeId": "ChIJu46S-ZZhLxMROG5lkwZ3D7k",
+          "placeLocation": {
+            "latLng": "41.9028°, 12.4964°",
+            "name": "Rome"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2023-09-12T07:00:00Z",
+      "endTime": "2023-09-12T10:00:00Z",
+      "activity": {
+        "start": { "latLng": "41.9028°, 12.4964°" },
+        "end": { "latLng": "41.3874°, 2.1686°" },
+        "distanceMeters": 858000,
+        "topCandidate": { "type": "FLYING", "probability": 0.98 }
+      }
+    },
+    {
+      "startTime": "2023-09-12T11:30:00Z",
+      "endTime": "2023-09-17T09:00:00Z",
+      "visit": {
+        "probability": 0.96,
+        "topCandidate": {
+          "placeId": "ChIJ5TCOcRaYpBIRCmZHTz37sEQ",
+          "placeLocation": {
+            "latLng": "41.3874°, 2.1686°",
+            "name": "Barcelona"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2023-11-02T09:00:00Z",
+      "endTime": "2023-11-02T11:30:00Z",
+      "activity": {
+        "start": { "latLng": "41.3874°, 2.1686°" },
+        "end": { "latLng": "38.7223°, -9.1393°" },
+        "distanceMeters": 1005000,
+        "topCandidate": { "type": "IN_PASSENGER_VEHICLE", "probability": 0.93 }
+      }
+    },
+    {
+      "startTime": "2023-11-02T13:00:00Z",
+      "endTime": "2023-11-06T12:00:00Z",
+      "visit": {
+        "probability": 0.94,
+        "topCandidate": {
+          "placeId": "ChIJO_PkYRozGQ0R0DaQ5L3rAAQ",
+          "placeLocation": {
+            "latLng": "38.7223°, -9.1393°",
+            "name": "Lisbon"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2024-02-14T10:00:00Z",
+      "endTime": "2024-02-14T22:00:00Z",
+      "activity": {
+        "start": { "latLng": "40.7128°, -74.0060°" },
+        "end": { "latLng": "35.6762°, 139.6503°" },
+        "distanceMeters": 10845000,
+        "topCandidate": { "type": "FLYING", "probability": 0.99 }
+      }
+    },
+    {
+      "startTime": "2024-02-15T00:00:00Z",
+      "endTime": "2024-02-20T09:00:00Z",
+      "visit": {
+        "probability": 0.98,
+        "topCandidate": {
+          "placeId": "ChIJ51cu8IcbXWARiRtXIothAS4",
+          "placeLocation": {
+            "latLng": "35.6762°, 139.6503°",
+            "name": "Tokyo"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2024-02-20T09:30:00Z",
+      "endTime": "2024-02-20T12:00:00Z",
+      "activity": {
+        "start": { "latLng": "35.6812°, 139.7671°" },
+        "end": { "latLng": "35.0116°, 135.7681°" },
+        "distanceMeters": 476000,
+        "topCandidate": { "type": "IN_TRAIN", "probability": 0.98 }
+      }
+    },
+    {
+      "startTime": "2024-02-20T13:00:00Z",
+      "endTime": "2024-02-24T11:00:00Z",
+      "visit": {
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "ChIJ8cM8zdaoAWARPR27azYdlsA",
+          "placeLocation": {
+            "latLng": "35.0116°, 135.7681°",
+            "name": "Kyoto"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2024-02-22T08:00:00Z",
+      "endTime": "2024-02-22T12:00:00Z",
+      "activity": {
+        "start": { "latLng": "35.0116°, 135.7681°" },
+        "end": { "latLng": "35.0394°, 135.7292°" },
+        "distanceMeters": 22400,
+        "topCandidate": { "type": "CYCLING", "probability": 0.95 }
+      }
+    },
+    {
+      "startTime": "2024-05-11T09:00:00Z",
+      "endTime": "2024-05-11T16:30:00Z",
+      "activity": {
+        "start": { "latLng": "35.6762°, 139.6503°" },
+        "end": { "latLng": "1.3521°, 103.8198°" },
+        "distanceMeters": 5312000,
+        "topCandidate": { "type": "FLYING", "probability": 0.99 }
+      }
+    },
+    {
+      "startTime": "2024-05-11T18:00:00Z",
+      "endTime": "2024-05-15T14:00:00Z",
+      "visit": {
+        "probability": 0.96,
+        "topCandidate": {
+          "placeId": "ChIJdZOL32YU2jERxPWrH1shtCc",
+          "placeLocation": {
+            "latLng": "1.3521°, 103.8198°",
+            "name": "Singapore"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2024-07-19T06:00:00Z",
+      "endTime": "2024-07-19T14:00:00Z",
+      "activity": {
+        "start": { "latLng": "1.3521°, 103.8198°" },
+        "end": { "latLng": "-33.8688°, 151.2093°" },
+        "distanceMeters": 6305000,
+        "topCandidate": { "type": "FLYING", "probability": 0.99 }
+      }
+    },
+    {
+      "startTime": "2024-07-19T15:30:00Z",
+      "endTime": "2024-07-25T10:00:00Z",
+      "visit": {
+        "probability": 0.95,
+        "topCandidate": {
+          "placeId": "ChIJP3Sa8ziYEmsRUKgyFmh9AQM",
+          "placeLocation": {
+            "latLng": "-33.8688°, 151.2093°",
+            "name": "Sydney"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2024-10-08T08:00:00Z",
+      "endTime": "2024-10-08T14:00:00Z",
+      "activity": {
+        "start": { "latLng": "40.7128°, -74.0060°" },
+        "end": { "latLng": "37.7749°, -122.4194°" },
+        "distanceMeters": 4135000,
+        "topCandidate": { "type": "FLYING", "probability": 0.98 }
+      }
+    },
+    {
+      "startTime": "2024-10-08T15:00:00Z",
+      "endTime": "2024-10-14T11:00:00Z",
+      "visit": {
+        "probability": 0.96,
+        "topCandidate": {
+          "placeId": "ChIJIQBpAG2ahYAR_6128GcTUEo",
+          "placeLocation": {
+            "latLng": "37.7749°, -122.4194°",
+            "name": "San Francisco"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-01-16T08:00:00Z",
+      "endTime": "2025-01-16T14:30:00Z",
+      "activity": {
+        "start": { "latLng": "40.7128°, -74.0060°" },
+        "end": { "latLng": "64.1466°, -21.9426°" },
+        "distanceMeters": 4208000,
+        "topCandidate": { "type": "FLYING", "probability": 0.99 }
+      }
+    },
+    {
+      "startTime": "2025-01-16T16:00:00Z",
+      "endTime": "2025-01-21T09:00:00Z",
+      "visit": {
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "ChIJZQ9c8aJ01kgR9-2l6g2PAAQ",
+          "placeLocation": {
+            "latLng": "64.1466°, -21.9426°",
+            "name": "Reykjavik"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-03-10T09:00:00Z",
+      "endTime": "2025-03-10T13:30:00Z",
+      "activity": {
+        "start": { "latLng": "64.1466°, -21.9426°" },
+        "end": { "latLng": "47.3769°, 8.5417°" },
+        "distanceMeters": 2614000,
+        "topCandidate": { "type": "FLYING", "probability": 0.98 }
+      }
+    },
+    {
+      "startTime": "2025-03-10T15:00:00Z",
+      "endTime": "2025-03-15T12:00:00Z",
+      "visit": {
+        "probability": 0.96,
+        "topCandidate": {
+          "placeId": "ChIJGaK_-hCwkUcR9-4gS2V8AAQ",
+          "placeLocation": {
+            "latLng": "47.3769°, 8.5417°",
+            "name": "Zurich"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-04-02T07:00:00Z",
+      "endTime": "2025-04-02T13:00:00Z",
+      "activity": {
+        "start": { "latLng": "47.3769°, 8.5417°" },
+        "end": { "latLng": "52.5200°, 13.4050°" },
+        "distanceMeters": 845000,
+        "topCandidate": { "type": "IN_TRAIN", "probability": 0.97 }
+      }
+    },
+    {
+      "startTime": "2025-04-02T14:00:00Z",
+      "endTime": "2025-04-07T11:00:00Z",
+      "visit": {
+        "probability": 0.95,
+        "topCandidate": {
+          "placeId": "ChIJAVkDPzdOqEcRcDteW0YgIQQ",
+          "placeLocation": {
+            "latLng": "52.5200°, 13.4050°",
+            "name": "Berlin"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-04-05T08:00:00Z",
+      "endTime": "2025-04-05T11:30:00Z",
+      "activity": {
+        "start": { "latLng": "52.5200°, 13.4050°" },
+        "end": { "latLng": "52.5163°, 13.3777°" },
+        "distanceMeters": 18200,
+        "topCandidate": { "type": "WALKING", "probability": 0.95 }
+      }
+    },
+    {
+      "startTime": "2025-06-12T06:00:00Z",
+      "endTime": "2025-06-12T17:00:00Z",
+      "activity": {
+        "start": { "latLng": "52.5200°, 13.4050°" },
+        "end": { "latLng": "25.2048°, 55.2708°" },
+        "distanceMeters": 4620000,
+        "topCandidate": { "type": "FLYING", "probability": 0.99 }
+      }
+    },
+    {
+      "startTime": "2025-06-12T19:00:00Z",
+      "endTime": "2025-06-17T10:00:00Z",
+      "visit": {
+        "probability": 0.96,
+        "topCandidate": {
+          "placeId": "ChIJRcbZaklDXz4RYlEphFBu5r0",
+          "placeLocation": {
+            "latLng": "25.2048°, 55.2708°",
+            "name": "Dubai"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-08-04T09:00:00Z",
+      "endTime": "2025-08-04T19:00:00Z",
+      "activity": {
+        "start": { "latLng": "40.7128°, -74.0060°" },
+        "end": { "latLng": "49.2827°, -123.1207°" },
+        "distanceMeters": 3915000,
+        "topCandidate": { "type": "FLYING", "probability": 0.98 }
+      }
+    },
+    {
+      "startTime": "2025-08-04T20:00:00Z",
+      "endTime": "2025-08-10T12:00:00Z",
+      "visit": {
+        "probability": 0.96,
+        "topCandidate": {
+          "placeId": "ChIJs0-pQ_FzhlQRi_OBm-qWkbs",
+          "placeLocation": {
+            "latLng": "49.2827°, -123.1207°",
+            "name": "Vancouver"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-08-07T08:00:00Z",
+      "endTime": "2025-08-07T14:30:00Z",
+      "activity": {
+        "start": { "latLng": "49.2827°, -123.1207°" },
+        "end": { "latLng": "50.1163°, -122.9574°" },
+        "distanceMeters": 312000,
+        "topCandidate": { "type": "IN_PASSENGER_VEHICLE", "probability": 0.96 }
+      }
+    },
+    {
+      "startTime": "2025-09-20T08:00:00Z",
+      "endTime": "2025-09-20T15:00:00Z",
+      "activity": {
+        "start": { "latLng": "40.7128°, -74.0060°" },
+        "end": { "latLng": "48.8566°, 2.3522°" },
+        "distanceMeters": 5840000,
+        "topCandidate": { "type": "FLYING", "probability": 0.99 }
+      }
+    },
+    {
+      "startTime": "2025-09-20T17:00:00Z",
+      "endTime": "2025-09-25T11:00:00Z",
+      "visit": {
+        "probability": 0.98,
+        "topCandidate": {
+          "placeId": "ChIJD7fiBh9u5kcRYJSMaMOCCwQ",
+          "placeLocation": {
+            "latLng": "48.8566°, 2.3522°",
+            "name": "Paris"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-09-23T09:00:00Z",
+      "endTime": "2025-09-23T12:00:00Z",
+      "activity": {
+        "start": { "latLng": "48.8566°, 2.3522°" },
+        "end": { "latLng": "48.8738°, 2.2950°" },
+        "distanceMeters": 29500,
+        "topCandidate": { "type": "CYCLING", "probability": 0.95 }
+      }
+    },
+    {
+      "startTime": "2025-11-11T08:00:00Z",
+      "endTime": "2025-11-11T20:00:00Z",
+      "activity": {
+        "start": { "latLng": "48.8566°, 2.3522°" },
+        "end": { "latLng": "35.6762°, 139.6503°" },
+        "distanceMeters": 9715000,
+        "topCandidate": { "type": "FLYING", "probability": 0.99 }
+      }
+    },
+    {
+      "startTime": "2025-11-12T00:00:00Z",
+      "endTime": "2025-11-18T10:00:00Z",
+      "visit": {
+        "probability": 0.99,
+        "topCandidate": {
+          "placeId": "ChIJ51cu8IcbXWARiRtXIothAS4",
+          "placeLocation": {
+            "latLng": "35.6762°, 139.6503°",
+            "name": "Tokyo"
+          }
+        }
+      }
+    }
   ]
 }

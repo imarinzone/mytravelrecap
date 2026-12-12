@@ -9,6 +9,8 @@ window.__APP_CONFIG__ = {
     SHARE_IMAGE_HEIGHT: 1920,
     DATA_DEMO_URL: 'data/demo.json',
     GEOJSON_COUNTRIES_URL: 'data/countries.geojson',
-    /** Optional: Google Places API (New) key for favorite-spot details (address, photo). If empty, only "Open in Google Maps" link is shown. Set locally here or in production via env GOOGLE_PLACES_API_KEY (e.g. Vercel). */
+    /** Google Maps Platform API key (Maps JS API + Places API New). Leave empty in source control; injected at build time on Vercel via env GOOGLE_MAPS_API_KEY (or VITE_GOOGLE_MAPS_API_KEY / GOOGLE_PLACES_API_KEY). */
+    GOOGLE_MAPS_API_KEY: '',
+    /** Legacy alias kept for backward compatibility. */
     GOOGLE_PLACES_API_KEY: ''
 };
