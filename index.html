@@ -1000,7 +1000,27 @@
                 <div id="all-time-stats"></div>
             </section>
 
-            <!-- CARD 10: Lifetime Archive -->
+            <!-- CARD 10: Trips Through the Years -->
+            <section id="story-trips" class="story-section mobile-snap-card relative z-20 min-h-[82vh] flex items-start justify-center pt-24 pb-16 md:pt-28 md:pb-20 opacity-0 scroll-trigger" data-globe-mode="arcs">
+                <div class="mobile-card-surface wrap-card wrap-card-frameless text-center max-w-4xl mx-auto px-4" data-wrap-active="true">
+                    <div class="wrap-bg" aria-hidden="true">
+                        <canvas class="poster-fluid-canvas card-map-canvas" data-map-mode="arcs"></canvas>
+                    </div>
+                    <div class="wrap-card-body poster-typo-stack w-full story-trips-body">
+                        <h3 class="story-headline kinetic-stat-display poster-hero-stat poster-anim-line font-extrabold poster-ink" style="--anim-order: 1" id="stat-trips-count">
+                            0 Trips
+                        </h3>
+                        <p class="poster-subject poster-lead-copy poster-ink-muted poster-anim-line max-w-2xl mx-auto" style="--anim-order: 2" id="stat-trips-subtitle">
+                            Journeys through the years with every stop and route line.
+                        </p>
+                        <div id="story-trips-preview-list" class="story-trips-preview-list poster-anim-line w-full max-w-2xl mx-auto mt-4" style="--anim-order: 3">
+                            <!-- Trip rows populated by components/trip-explorer.js -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- CARD 10.5: Lifetime Archive -->
             <div id="all-time-foreground-text" class="mobile-snap-card all-time-foreground-text min-h-[80vh] flex items-center justify-center relative z-20" data-globe-mode="atlas">
                 <div class="mobile-card-surface wrap-card wrap-card-frameless text-center max-w-5xl mx-auto px-4" data-wrap-active="true">
                     <div class="wrap-bg" aria-hidden="true">
@@ -1075,7 +1095,39 @@
                         </button>
                         <div id="map-container-wrapper" class="relative bg-[#070d14] w-full h-full transition-colors duration-300">
                             <div id="map" class="w-full h-full"></div>
+                            <canvas id="map-fallback-trip-canvas" class="hidden w-full h-full block" aria-label="Trip route map"></canvas>
                             <div id="map-markers-cap-message" class="hidden absolute bottom-24 left-1/2 -translate-x-1/2 z-[260] px-3 py-1.5 rounded-lg bg-[#070d14]/90 text-[#f8fafc] text-xs border border-[#f8fafc]/15" aria-live="polite"></div>
+
+                            <!-- Compact Trip Route HUD inside existing World Map -->
+                            <div id="map-trip-hud" class="hidden map-trip-hud fixed left-1/2 -translate-x-1/2 bottom-24 z-[265] w-[calc(100%-1.5rem)] max-w-xl">
+                                <div class="map-trip-hud-inner flex flex-col gap-2.5 px-4 py-3 rounded-2xl">
+                                    <div class="flex items-start justify-between gap-3">
+                                        <div class="min-w-0">
+                                            <h3 id="map-trip-hud-title" class="font-poster text-base sm:text-lg font-extrabold poster-ink truncate">Trip Route</h3>
+                                            <p id="map-trip-hud-meta" class="font-atlas-mono tabular-nums text-[11px] sm:text-xs poster-ink-muted mt-0.5 truncate"></p>
+                                            <div id="map-trip-hud-modes" class="flex flex-wrap items-center gap-2 text-xs poster-ink mt-1"></div>
+                                        </div>
+                                        <div class="flex items-center gap-1 shrink-0">
+                                            <button type="button" id="map-trip-prev-btn" class="map-trip-hud-btn w-8 h-8 rounded-lg inline-flex items-center justify-center" title="Previous trip" aria-label="Previous trip">
+                                                <span class="material-icons-round text-base" aria-hidden="true">chevron_left</span>
+                                            </button>
+                                            <button type="button" id="map-trip-next-btn" class="map-trip-hud-btn w-8 h-8 rounded-lg inline-flex items-center justify-center" title="Next trip" aria-label="Next trip">
+                                                <span class="material-icons-round text-base" aria-hidden="true">chevron_right</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <button type="button" id="map-trip-replay-btn" class="map-trip-hud-btn is-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap" aria-pressed="false">
+                                            <span class="material-icons-round text-sm" aria-hidden="true">play_arrow</span>
+                                            <span class="map-trip-replay-label">Replay Route</span>
+                                        </button>
+                                        <button type="button" id="map-trip-all-pins-btn" class="map-trip-hud-btn ml-auto inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap">
+                                            <span class="material-icons-round text-sm" aria-hidden="true">public</span>
+                                            <span>All Pins</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </section>
                 </div>
@@ -1099,7 +1151,12 @@
     <section id="share-dialog" class="hidden share-overlay-root fixed inset-0 z-[400]" role="dialog" aria-modal="true" aria-label="Share card">
         <div id="share-dialog-backdrop" class="share-overlay-backdrop w-full h-full flex items-center justify-center px-3 pt-16 pb-24 sm:pt-20 sm:pb-24">
             <div class="share-overlay-sheet w-full max-w-md max-h-full flex flex-col gap-3">
-                <!-- Swipeable Left/Right 3-Card Stage (Website Card · Card View · Map Poster) -->
+                <!-- Trip Selector (shown only when sharing Trips so user picks All Trips or a single trip + replay) -->
+                <div id="share-trip-selector" class="hidden share-trip-selector flex items-center gap-1.5 overflow-x-auto py-1 shrink-0" role="tablist" aria-label="Select a trip to share">
+                    <!-- Populated dynamically by script.js -->
+                </div>
+
+                <!-- Swipeable Left/Right 3-Card Stage (Website Card · Card View · Map Poster / Trip Replay) -->
                 <div id="share-preview-stage" class="relative w-full flex-1 min-h-[300px] flex items-center justify-center overflow-hidden">
                     <button type="button" id="share-carousel-prev"
                         class="hidden sm:flex share-nav-arrow absolute left-1 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full items-center justify-center transition-all"
@@ -1178,6 +1235,7 @@
     <script src="geodata-cache.js"></script>
     <script src="timeline-utils.js"></script>
     <script src="components/map-poster-themes.js"></script>
+    <script src="components/trip-explorer.js"></script>
     <script src="script.js"></script>
 </body>
 

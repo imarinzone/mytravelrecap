@@ -31,6 +31,11 @@ app.get('/api/maps/config', (req, res) => {
   });
 });
 
+// Always serve the tracked demo timeline for /data/demo.json so legacy or cached requests never 404
+app.get('/data/demo.json', (req, res) => {
+  res.sendFile(path.join(__dirname, 'assets', 'demo-timeline.json'));
+});
+
 // In-memory LRU cache for OpenStreetMap Overpass city geometry (used by MapToPoster city poster generator)
 const osmCache = new Map();
 const OSM_CACHE_MAX = 24;

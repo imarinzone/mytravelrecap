@@ -2225,9 +2225,200 @@ p {
   border-radius: 0.5rem;
 }
 
+/* ===== TRIPS STORY CARD, WORLD MAP TRIP HUD & SHARE TRIP SELECTOR ===== */
+#story-trips {
+  align-items: flex-start;
+}
+
+#story-trips .story-trips-body {
+  justify-content: flex-start !important;
+  padding-top: 0.5rem;
+}
+
+.story-trips-preview-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--poster-hairline);
+  text-align: left;
+  max-height: 54dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.story-trip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.9rem 0.5rem;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--poster-hairline);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.16s ease, transform 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.story-trip-row:hover {
+  background: var(--poster-surface-elevated);
+}
+
+.story-trip-row:focus-visible {
+  outline: 2px solid var(--poster-accent);
+  outline-offset: -2px;
+}
+
+.story-trip-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  min-width: 0;
+}
+
+.story-trip-row-title {
+  font-size: clamp(1rem, 2.2vw, 1.25rem);
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.story-trip-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+}
+
+.story-trip-emojis {
+  letter-spacing: 0.08em;
+  font-size: 0.92rem;
+}
+
+.story-trip-row-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.story-trip-row-dist {
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+/* Floating Trip HUD inside existing #map-overlay */
+.map-trip-hud-inner {
+  background: var(--poster-surface-glass);
+  border: 1px solid var(--poster-hairline);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.44);
+}
+
+.map-trip-hud-btn {
+  background: var(--poster-surface-elevated);
+  color: var(--poster-ink);
+  border: 1px solid var(--poster-hairline);
+  transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.map-trip-hud-btn:hover:not(:disabled) {
+  background: var(--poster-surface-elevated-hover);
+  border-color: var(--poster-accent);
+}
+
+.map-trip-hud-btn.is-primary {
+  background: var(--poster-accent);
+  border-color: var(--poster-accent);
+  color: var(--poster-accent-contrast);
+}
+
+.map-trip-hud-btn.is-primary:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.map-trip-hud-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#map-fallback-trip-canvas {
+  touch-action: none;
+  cursor: grab;
+}
+
+#map-fallback-trip-canvas:active {
+  cursor: grabbing;
+}
+
+/* Trip selector bar inside #share-dialog */
+.share-trip-selector {
+  scrollbar-width: none;
+}
+
+.share-trip-selector::-webkit-scrollbar {
+  display: none;
+}
+
+.share-trip-chip {
+  flex-shrink: 0;
+  padding: 0.38rem 0.72rem;
+  border-radius: 0.6rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+  max-width: 230px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 1px solid var(--poster-hairline);
+  background: var(--poster-surface-glass);
+  color: var(--poster-ink-muted);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.share-trip-chip:hover {
+  color: var(--poster-ink);
+  border-color: var(--poster-accent);
+}
+
+.share-trip-chip.is-active {
+  background: var(--poster-accent);
+  border-color: var(--poster-accent);
+  color: var(--poster-accent-contrast);
+}
+
+.share-replay-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
 @media (max-width: 767px) {
   #dashboard-theme-ribbon {
     padding-top: calc(58px + env(safe-area-inset-top, 0px));
+  }
+
+  #story-trips {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+  }
+
+  #story-trips .mobile-card-surface.wrap-card > .wrap-card-body {
+    justify-content: flex-start !important;
+    padding-top: calc(84px + env(safe-area-inset-top, 0px)) !important;
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  .story-trips-preview-list {
+    max-height: 52dvh;
   }
 
   #story-share-posters {

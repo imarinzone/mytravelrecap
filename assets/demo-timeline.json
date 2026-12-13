@@ -1,0 +1,655 @@
+{
+  "semanticSegments": [
+    {
+      "startTime": "2023-01-10T08:00:00Z",
+      "endTime": "2023-01-10T18:00:00Z",
+      "visit": {
+        "probability": 0.98,
+        "topCandidate": {
+          "placeId": "home_sf",
+          "semanticType": "HOME",
+          "placeLocation": { "latLng": "37.7749°, -122.4194°" },
+          "placeName": "San Francisco Home",
+          "address": "Mission District, San Francisco, CA, USA"
+        }
+      }
+    },
+    {
+      "startTime": "2023-02-12T08:00:00Z",
+      "endTime": "2023-02-12T17:00:00Z",
+      "visit": {
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "home_sf",
+          "semanticType": "HOME",
+          "placeLocation": { "latLng": "37.7749°, -122.4194°" },
+          "placeName": "San Francisco Home",
+          "address": "Mission District, San Francisco, CA, USA"
+        }
+      }
+    },
+    {
+      "startTime": "2023-03-18T09:00:00Z",
+      "endTime": "2023-03-18T11:30:00Z",
+      "activity": {
+        "start": { "latLng": "37.7749°, -122.4194°" },
+        "end": { "latLng": "36.6002°, -121.8947°" },
+        "distanceMeters": 188000,
+        "topCandidate": { "type": "IN_PASSENGER_VEHICLE", "probability": 0.95 }
+      }
+    },
+    {
+      "startTime": "2023-03-18T12:00:00Z",
+      "endTime": "2023-03-18T17:00:00Z",
+      "visit": {
+        "probability": 0.96,
+        "topCandidate": {
+          "placeId": "monterey_bay",
+          "placeLocation": { "latLng": "36.6002°, -121.8947°" },
+          "placeName": "Monterey Bay Aquarium",
+          "address": "Cannery Row, Monterey, CA, USA"
+        }
+      }
+    },
+    {
+      "startTime": "2023-03-19T09:00:00Z",
+      "endTime": "2023-03-19T14:30:00Z",
+      "activity": {
+        "start": { "latLng": "36.6002°, -121.8947°" },
+        "end": { "latLng": "34.4208°, -119.6982°" },
+        "distanceMeters": 382000,
+        "topCandidate": { "type": "IN_PASSENGER_VEHICLE", "probability": 0.96 }
+      }
+    },
+    {
+      "startTime": "2023-03-19T15:00:00Z",
+      "endTime": "2023-03-20T10:00:00Z",
+      "visit": {
+        "probability": 0.95,
+        "topCandidate": {
+          "placeId": "santa_barbara",
+          "placeLocation": { "latLng": "34.4208°, -119.6982°" },
+          "placeName": "Stearns Wharf",
+          "address": "State St, Santa Barbara, CA, USA"
+        }
+      }
+    },
+    {
+      "startTime": "2023-03-20T10:30:00Z",
+      "endTime": "2023-03-20T12:30:00Z",
+      "activity": {
+        "start": { "latLng": "34.4208°, -119.6982°" },
+        "end": { "latLng": "34.0522°, -118.2437°" },
+        "distanceMeters": 154000,
+        "topCandidate": { "type": "IN_PASSENGER_VEHICLE", "probability": 0.94 }
+      }
+    },
+    {
+      "startTime": "2023-03-20T13:00:00Z",
+      "endTime": "2023-03-21T16:00:00Z",
+      "visit": {
+        "probability": 0.96,
+        "topCandidate": {
+          "placeId": "la_griffith",
+          "placeLocation": { "latLng": "34.0522°, -118.2437°" },
+          "placeName": "Griffith Observatory",
+          "address": "Los Angeles, CA, USA"
+        }
+      }
+    },
+    {
+      "startTime": "2023-03-21T17:00:00Z",
+      "endTime": "2023-03-21T18:20:00Z",
+      "activity": {
+        "start": { "latLng": "33.9416°, -118.4085°" },
+        "end": { "latLng": "37.6213°, -122.3790°" },
+        "distanceMeters": 544000,
+        "topCandidate": { "type": "FLYING", "probability": 0.99 }
+      }
+    },
+    {
+      "startTime": "2023-04-05T08:00:00Z",
+      "endTime": "2023-04-05T19:00:00Z",
+      "visit": {
+        "probability": 0.98,
+        "topCandidate": {
+          "placeId": "home_sf",
+          "semanticType": "HOME",
+          "placeLocation": { "latLng": "37.7749°, -122.4194°" },
+          "placeName": "San Francisco Home",
+          "address": "Mission District, San Francisco, CA, USA"
+        }
+      }
+    },
+    {
+      "startTime": "2023-06-10T10:00:00Z",
+      "endTime": "2023-06-11T04:00:00Z",
+      "activity": {
+        "start": { "latLng": "37.6213°, -122.3790°" },
+        "end": { "latLng": "35.5494°, 139.7798°" },
+        "distanceMeters": 8280000,
+        "topCandidate": { "type": "FLYING", "probability": 0.99 }
+      }
+    },
+    {
+      "startTime": "2023-06-11T06:00:00Z",
+      "endTime": "2023-06-13T08:00:00Z",
+      "visit": {
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "tokyo_shibuya",
+          "placeLocation": { "latLng": "35.6595°, 139.7004°" },
+          "placeName": "Shibuya Crossing",
+          "address": "Shibuya, Tokyo, Japan"
+        }
+      }
+    },
+    {
+      "startTime": "2023-06-12T10:00:00Z",
+      "endTime": "2023-06-12T11:20:00Z",
+      "activity": {
+        "start": { "latLng": "35.6595°, 139.7004°" },
+        "end": { "latLng": "35.7148°, 139.7967°" },
+        "distanceMeters": 12400,
+        "topCandidate": { "type": "WALKING", "probability": 0.92 }
+      }
+    },
+    {
+      "startTime": "2023-06-13T09:00:00Z",
+      "endTime": "2023-06-13T11:20:00Z",
+      "activity": {
+        "start": { "latLng": "35.6812°, 139.7671°" },
+        "end": { "latLng": "34.9858°, 135.7588°" },
+        "distanceMeters": 476000,
+        "topCandidate": { "type": "IN_TRAIN", "probability": 0.98 }
+      }
+    },
+    {
+      "startTime": "2023-06-13T12:00:00Z",
+      "endTime": "2023-06-15T14:00:00Z",
+      "visit": {
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "kyoto_fushimi",
+          "placeLocation": { "latLng": "34.9671°, 135.7727°" },
+          "placeName": "Fushimi Inari Taisha",
+          "address": "Fushimi Ward, Kyoto, Japan"
+        }
+      }
+    },
+    {
+      "startTime": "2023-06-15T14:30:00Z",
+      "endTime": "2023-06-15T15:10:00Z",
+      "activity": {
+        "start": { "latLng": "34.9858°, 135.7588°" },
+        "end": { "latLng": "34.6937°, 135.5023°" },
+        "distanceMeters": 56000,
+        "topCandidate": { "type": "IN_TRAIN", "probability": 0.97 }
+      }
+    },
+    {
+      "startTime": "2023-06-15T16:00:00Z",
+      "endTime": "2023-06-17T10:00:00Z",
+      "visit": {
+        "probability": 0.96,
+        "topCandidate": {
+          "placeId": "osaka_dotonbori",
+          "placeLocation": { "latLng": "34.6687°, 135.5013°" },
+          "placeName": "Dotonbori",
+          "address": "Chuo Ward, Osaka, Japan"
+        }
+      }
+    },
+    {
+      "startTime": "2023-06-17T12:00:00Z",
+      "endTime": "2023-06-17T22:30:00Z",
+      "activity": {
+        "start": { "latLng": "34.4347°, 135.2440°" },
+        "end": { "latLng": "37.6213°, -122.3790°" },
+        "distanceMeters": 8690000,
+        "topCandidate": { "type": "FLYING", "probability": 0.99 }
+      }
+    },
+    {
+      "startTime": "2023-08-05T08:00:00Z",
+      "endTime": "2023-08-05T18:00:00Z",
+      "visit": {
+        "probability": 0.98,
+        "topCandidate": {
+          "placeId": "home_sf",
+          "semanticType": "HOME",
+          "placeLocation": { "latLng": "37.7749°, -122.4194°" },
+          "placeName": "San Francisco Home",
+          "address": "Mission District, San Francisco, CA, USA"
+        }
+      }
+    },
+    {
+      "startTime": "2023-10-06T08:00:00Z",
+      "endTime": "2023-10-06T13:30:00Z",
+      "activity": {
+        "start": { "latLng": "37.6213°, -122.3790°" },
+        "end": { "latLng": "40.6413°, -73.7781°" },
+        "distanceMeters": 4140000,
+        "topCandidate": { "type": "FLYING", "probability": 0.99 }
+      }
+    },
+    {
+      "startTime": "2023-10-06T15:00:00Z",
+      "endTime": "2023-10-08T10:00:00Z",
+      "visit": {
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "nyc_central_park",
+          "placeLocation": { "latLng": "40.7829°, -73.9654°" },
+          "placeName": "Central Park",
+          "address": "Manhattan, New York, NY, USA"
+        }
+      }
+    },
+    {
+      "startTime": "2023-10-08T10:30:00Z",
+      "endTime": "2023-10-08T14:15:00Z",
+      "activity": {
+        "start": { "latLng": "40.7505°, -73.9934°" },
+        "end": { "latLng": "42.3519°, -71.0552°" },
+        "distanceMeters": 346000,
+        "topCandidate": { "type": "IN_TRAIN", "probability": 0.97 }
+      }
+    },
+    {
+      "startTime": "2023-10-08T15:00:00Z",
+      "endTime": "2023-10-10T11:00:00Z",
+      "visit": {
+        "probability": 0.96,
+        "topCandidate": {
+          "placeId": "boston_common",
+          "placeLocation": { "latLng": "42.3550°, -71.0656°" },
+          "placeName": "Boston Common",
+          "address": "Downtown, Boston, MA, USA"
+        }
+      }
+    },
+    {
+      "startTime": "2023-10-10T13:00:00Z",
+      "endTime": "2023-10-10T19:20:00Z",
+      "activity": {
+        "start": { "latLng": "42.3656°, -71.0096°" },
+        "end": { "latLng": "37.6213°, -122.3790°" },
+        "distanceMeters": 4330000,
+        "topCandidate": { "type": "FLYING", "probability": 0.99 }
+      }
+    },
+    {
+      "startTime": "2024-01-15T08:00:00Z",
+      "endTime": "2024-01-15T19:00:00Z",
+      "visit": {
+        "probability": 0.98,
+        "topCandidate": {
+          "placeId": "home_sf",
+          "semanticType": "HOME",
+          "placeLocation": { "latLng": "37.7749°, -122.4194°" },
+          "placeName": "San Francisco Home",
+          "address": "Mission District, San Francisco, CA, USA"
+        }
+      }
+    },
+    {
+      "startTime": "2024-04-12T17:00:00Z",
+      "endTime": "2024-04-13T11:00:00Z",
+      "activity": {
+        "start": { "latLng": "37.6213°, -122.3790°" },
+        "end": { "latLng": "49.0097°, 2.5479°" },
+        "distanceMeters": 8960000,
+        "topCandidate": { "type": "FLYING", "probability": 0.99 }
+      }
+    },
+    {
+      "startTime": "2024-04-13T13:00:00Z",
+      "endTime": "2024-04-15T10:00:00Z",
+      "visit": {
+        "probability": 0.98,
+        "topCandidate": {
+          "placeId": "paris_eiffel",
+          "placeLocation": { "latLng": "48.8584°, 2.2945°" },
+          "placeName": "Eiffel Tower",
+          "address": "Champ de Mars, Paris, France"
+        }
+      }
+    },
+    {
+      "startTime": "2024-04-14T09:00:00Z",
+      "endTime": "2024-04-14T11:00:00Z",
+      "activity": {
+        "start": { "latLng": "48.8584°, 2.2945°" },
+        "end": { "latLng": "48.8606°, 2.3376°" },
+        "distanceMeters": 14800,
+        "topCandidate": { "type": "CYCLING", "probability": 0.93 }
+      }
+    },
+    {
+      "startTime": "2024-04-15T11:00:00Z",
+      "endTime": "2024-04-15T14:20:00Z",
+      "activity": {
+        "start": { "latLng": "48.8809°, 2.3553°" },
+        "end": { "latLng": "52.3791°, 4.9003°" },
+        "distanceMeters": 510000,
+        "topCandidate": { "type": "IN_TRAIN", "probability": 0.97 }
+      }
+    },
+    {
+      "startTime": "2024-04-15T15:00:00Z",
+      "endTime": "2024-04-17T09:00:00Z",
+      "visit": {
+        "probability": 0.96,
+        "topCandidate": {
+          "placeId": "amsterdam_rijksmuseum",
+          "placeLocation": { "latLng": "52.3600°, 4.8852°" },
+          "placeName": "Rijksmuseum",
+          "address": "Museumstraat, Amsterdam, Netherlands"
+        }
+      }
+    },
+    {
+      "startTime": "2024-04-17T10:00:00Z",
+      "endTime": "2024-04-17T13:50:00Z",
+      "activity": {
+        "start": { "latLng": "52.3791°, 4.9003°" },
+        "end": { "latLng": "51.5319°, -0.1263°" },
+        "distanceMeters": 495000,
+        "topCandidate": { "type": "IN_TRAIN", "probability": 0.98 }
+      }
+    },
+    {
+      "startTime": "2024-04-17T15:00:00Z",
+      "endTime": "2024-04-19T10:00:00Z",
+      "visit": {
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "london_tower_bridge",
+          "placeLocation": { "latLng": "51.5055°, -0.0754°" },
+          "placeName": "Tower Bridge",
+          "address": "Tower Bridge Rd, London, United Kingdom"
+        }
+      }
+    },
+    {
+      "startTime": "2024-04-19T12:00:00Z",
+      "endTime": "2024-04-19T23:00:00Z",
+      "activity": {
+        "start": { "latLng": "51.4700°, -0.4543°" },
+        "end": { "latLng": "37.6213°, -122.3790°" },
+        "distanceMeters": 8620000,
+        "topCandidate": { "type": "FLYING", "probability": 0.99 }
+      }
+    },
+    {
+      "startTime": "2024-07-04T08:00:00Z",
+      "endTime": "2024-07-04T11:45:00Z",
+      "activity": {
+        "start": { "latLng": "37.7749°, -122.4194°" },
+        "end": { "latLng": "39.0968°, -120.0324°" },
+        "distanceMeters": 318000,
+        "topCandidate": { "type": "IN_PASSENGER_VEHICLE", "probability": 0.96 }
+      }
+    },
+    {
+      "startTime": "2024-07-04T12:30:00Z",
+      "endTime": "2024-07-06T12:00:00Z",
+      "visit": {
+        "probability": 0.96,
+        "topCandidate": {
+          "placeId": "lake_tahoe",
+          "placeLocation": { "latLng": "39.0968°, -120.0324°" },
+          "placeName": "Emerald Bay State Park",
+          "address": "South Lake Tahoe, CA, USA"
+        }
+      }
+    },
+    {
+      "startTime": "2024-07-05T10:00:00Z",
+      "endTime": "2024-07-05T13:00:00Z",
+      "activity": {
+        "start": { "latLng": "38.9544°, -120.1103°" },
+        "end": { "latLng": "39.1677°, -120.1438°" },
+        "distanceMeters": 26500,
+        "topCandidate": { "type": "IN_FERRY", "probability": 0.91 }
+      }
+    },
+    {
+      "startTime": "2024-07-06T13:00:00Z",
+      "endTime": "2024-07-06T16:45:00Z",
+      "activity": {
+        "start": { "latLng": "39.0968°, -120.0324°" },
+        "end": { "latLng": "37.7749°, -122.4194°" },
+        "distanceMeters": 318000,
+        "topCandidate": { "type": "IN_PASSENGER_VEHICLE", "probability": 0.96 }
+      }
+    },
+    {
+      "startTime": "2024-09-20T09:00:00Z",
+      "endTime": "2024-09-20T11:10:00Z",
+      "activity": {
+        "start": { "latLng": "37.6213°, -122.3790°" },
+        "end": { "latLng": "47.4502°, -122.3088°" },
+        "distanceMeters": 1094000,
+        "topCandidate": { "type": "FLYING", "probability": 0.99 }
+      }
+    },
+    {
+      "startTime": "2024-09-20T12:00:00Z",
+      "endTime": "2024-09-22T11:00:00Z",
+      "visit": {
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "seattle_pike",
+          "placeLocation": { "latLng": "47.6097°, -122.3422°" },
+          "placeName": "Pike Place Market",
+          "address": "Seattle, WA, USA"
+        }
+      }
+    },
+    {
+      "startTime": "2024-09-22T12:00:00Z",
+      "endTime": "2024-09-22T15:30:00Z",
+      "activity": {
+        "start": { "latLng": "47.6062°, -122.3321°" },
+        "end": { "latLng": "45.5152°, -122.6784°" },
+        "distanceMeters": 280000,
+        "topCandidate": { "type": "IN_PASSENGER_VEHICLE", "probability": 0.95 }
+      }
+    },
+    {
+      "startTime": "2024-09-22T16:00:00Z",
+      "endTime": "2024-09-24T09:00:00Z",
+      "visit": {
+        "probability": 0.96,
+        "topCandidate": {
+          "placeId": "portland_powells",
+          "placeLocation": { "latLng": "45.5231°, -122.6813°" },
+          "placeName": "Powell's City of Books",
+          "address": "Portland, OR, USA"
+        }
+      }
+    },
+    {
+      "startTime": "2024-09-24T11:00:00Z",
+      "endTime": "2024-09-24T12:45:00Z",
+      "activity": {
+        "start": { "latLng": "45.5898°, -122.5951°" },
+        "end": { "latLng": "37.6213°, -122.3790°" },
+        "distanceMeters": 886000,
+        "topCandidate": { "type": "FLYING", "probability": 0.99 }
+      }
+    },
+    {
+      "startTime": "2025-01-12T08:00:00Z",
+      "endTime": "2025-01-12T18:00:00Z",
+      "visit": {
+        "probability": 0.98,
+        "topCandidate": {
+          "placeId": "home_sf",
+          "semanticType": "HOME",
+          "placeLocation": { "latLng": "37.7749°, -122.4194°" },
+          "placeName": "San Francisco Home",
+          "address": "Mission District, San Francisco, CA, USA"
+        }
+      }
+    },
+    {
+      "startTime": "2025-02-14T08:00:00Z",
+      "endTime": "2025-02-14T11:45:00Z",
+      "activity": {
+        "start": { "latLng": "37.6213°, -122.3790°" },
+        "end": { "latLng": "30.1975°, -97.6664°" },
+        "distanceMeters": 2418000,
+        "topCandidate": { "type": "FLYING", "probability": 0.99 }
+      }
+    },
+    {
+      "startTime": "2025-02-14T13:00:00Z",
+      "endTime": "2025-02-16T11:00:00Z",
+      "visit": {
+        "probability": 0.96,
+        "topCandidate": {
+          "placeId": "austin_south_congress",
+          "placeLocation": { "latLng": "30.2672°, -97.7431°" },
+          "placeName": "South Congress",
+          "address": "Austin, TX, USA"
+        }
+      }
+    },
+    {
+      "startTime": "2025-02-16T12:00:00Z",
+      "endTime": "2025-02-16T15:10:00Z",
+      "activity": {
+        "start": { "latLng": "30.2672°, -97.7431°" },
+        "end": { "latLng": "29.4241°, -98.4936°" },
+        "distanceMeters": 129000,
+        "topCandidate": { "type": "IN_PASSENGER_VEHICLE", "probability": 0.95 }
+      }
+    },
+    {
+      "startTime": "2025-02-16T15:30:00Z",
+      "endTime": "2025-02-17T14:00:00Z",
+      "visit": {
+        "probability": 0.96,
+        "topCandidate": {
+          "placeId": "san_antonio_riverwalk",
+          "placeLocation": { "latLng": "29.4241°, -98.4936°" },
+          "placeName": "San Antonio River Walk",
+          "address": "San Antonio, TX, USA"
+        }
+      }
+    },
+    {
+      "startTime": "2025-02-17T16:00:00Z",
+      "endTime": "2025-02-17T19:40:00Z",
+      "activity": {
+        "start": { "latLng": "29.5337°, -98.4698°" },
+        "end": { "latLng": "37.6213°, -122.3790°" },
+        "distanceMeters": 2385000,
+        "topCandidate": { "type": "FLYING", "probability": 0.99 }
+      }
+    },
+    {
+      "startTime": "2025-05-09T15:00:00Z",
+      "endTime": "2025-05-10T10:30:00Z",
+      "activity": {
+        "start": { "latLng": "37.6213°, -122.3790°" },
+        "end": { "latLng": "41.8003°, 12.2389°" },
+        "distanceMeters": 10060000,
+        "topCandidate": { "type": "FLYING", "probability": 0.99 }
+      }
+    },
+    {
+      "startTime": "2025-05-10T12:00:00Z",
+      "endTime": "2025-05-12T10:00:00Z",
+      "visit": {
+        "probability": 0.98,
+        "topCandidate": {
+          "placeId": "rome_colosseum",
+          "placeLocation": { "latLng": "41.8902°, 12.4922°" },
+          "placeName": "Colosseum",
+          "address": "Piazza del Colosseo, Rome, Italy"
+        }
+      }
+    },
+    {
+      "startTime": "2025-05-11T09:00:00Z",
+      "endTime": "2025-05-11T10:40:00Z",
+      "activity": {
+        "start": { "latLng": "41.8902°, 12.4922°" },
+        "end": { "latLng": "41.9022°, 12.4539°" },
+        "distanceMeters": 9800,
+        "topCandidate": { "type": "WALKING", "probability": 0.94 }
+      }
+    },
+    {
+      "startTime": "2025-05-12T10:30:00Z",
+      "endTime": "2025-05-12T12:05:00Z",
+      "activity": {
+        "start": { "latLng": "41.9009°, 12.5020°" },
+        "end": { "latLng": "43.7764°, 11.2479°" },
+        "distanceMeters": 274000,
+        "topCandidate": { "type": "IN_TRAIN", "probability": 0.98 }
+      }
+    },
+    {
+      "startTime": "2025-05-12T13:00:00Z",
+      "endTime": "2025-05-14T09:30:00Z",
+      "visit": {
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "florence_duomo",
+          "placeLocation": { "latLng": "43.7731°, 11.2560°" },
+          "placeName": "Piazza del Duomo",
+          "address": "Florence, Italy"
+        }
+      }
+    },
+    {
+      "startTime": "2025-05-14T10:00:00Z",
+      "endTime": "2025-05-14T12:15:00Z",
+      "activity": {
+        "start": { "latLng": "43.7764°, 11.2479°" },
+        "end": { "latLng": "45.4410°, 12.3210°" },
+        "distanceMeters": 258000,
+        "topCandidate": { "type": "IN_TRAIN", "probability": 0.98 }
+      }
+    },
+    {
+      "startTime": "2025-05-14T13:00:00Z",
+      "endTime": "2025-05-16T09:00:00Z",
+      "visit": {
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "venice_san_marco",
+          "placeLocation": { "latLng": "45.4342°, 12.3388°" },
+          "placeName": "Piazza San Marco",
+          "address": "Venice, Italy"
+        }
+      }
+    },
+    {
+      "startTime": "2025-05-15T10:00:00Z",
+      "endTime": "2025-05-15T11:30:00Z",
+      "activity": {
+        "start": { "latLng": "45.4342°, 12.3388°" },
+        "end": { "latLng": "45.4586°, 12.3568°" },
+        "distanceMeters": 14200,
+        "topCandidate": { "type": "IN_FERRY", "probability": 0.92 }
+      }
+    },
+    {
+      "startTime": "2025-05-16T11:00:00Z",
+      "endTime": "2025-05-16T23:10:00Z",
+      "activity": {
+        "start": { "latLng": "45.5053°, 12.3519°" },
+        "end": { "latLng": "37.6213°, -122.3790°" },
+        "distanceMeters": 9680000,
+        "topCandidate": { "type": "FLYING", "probability": 0.99 }
+      }
+    }
+  ]
+}

@@ -75,6 +75,7 @@ let currentStyle = 'dark';
 let selectedYear = null;
 let allLocations = []; // Store loaded locations for filtering
 let allSegments = []; // Store all timeline segments (visits and activities)
+let allTrips = []; // Store extracted multi-stop trips & route legs across years
 let globe = null; // Globe instance
 let isMapOverlayOpen = false;
 let lastMapView = null;
@@ -159,6 +160,7 @@ function loadCountryGeoJSON() {
                 if (cached) {
                     countryGeoJSONCache = cached;
                     timelineUtils.setCountryGeoJSON(cached);
+                    if (window.TripExplorer) window.TripExplorer.setGeoJSON(cached);
                     return cached;
                 }
             }
@@ -190,6 +192,7 @@ function loadCountryGeoJSON() {
 
             countryGeoJSONCache = geojson;
             timelineUtils.setCountryGeoJSON(geojson);
+            if (window.TripExplorer) window.TripExplorer.setGeoJSON(geojson);
 
             if (window.geodataCache && typeof geodataCache.set === 'function') {
                 geodataCache.set('countries_geojson_v1', geojson).catch(function () {});
@@ -816,32 +819,35 @@ function handleFileUpload(event) {
     if (!statusSpan) {
         return;
     }
-    statusSpan.textContent = 'Parsing...';
+    const sizeMb = file && file.size ? (file.size / (1024 * 1024)).toFixed(1) : null;
+    statusSpan.textContent = sizeMb ? `Reading ${sizeMb} MB file…` : 'Parsing...';
 
-    const reader = new FileReader();
-    reader.onload = function (e) {
-        showLoadingScreen('Crunching your timeline data. This may take a minute for large files…');
-        const jsonText = e.target.result;
+    function done() {
+        statusSpan.className = 'text-sm font-medium text-green-600';
+        statusSpan.textContent = 'Done!';
+        timelineUtils.Logger.info('Loaded data successfully');
+        hideLoadingScreen();
+    }
 
-        function done() {
-            statusSpan.className = 'text-sm font-medium text-green-600';
-            statusSpan.textContent = 'Done!';
-            timelineUtils.Logger.info('Loaded data successfully');
-            hideLoadingScreen();
-        }
-        function fail(err) {
-            timelineUtils.Logger.error('Error parsing JSON:', err);
-            statusSpan.innerHTML = `<span class="block">Error: ${err.message}</span>`;
-            statusSpan.className = 'text-sm font-medium text-red-600 max-w-md';
-            hideLoadingScreen();
-        }
-        function runSync() {
+    function fail(err) {
+        timelineUtils.Logger.error('Error parsing JSON:', err);
+        statusSpan.innerHTML = `<span class="block">Error: ${err.message}</span>`;
+        statusSpan.className = 'text-sm font-medium text-red-600 max-w-md';
+        hideLoadingScreen();
+    }
+
+    function runSyncFromFile() {
+        const reader = new FileReader();
+        reader.onload = function (e) {
+            const jsonText = e.target.result;
             ensureRbushLoaded().then(() => {
                 try {
                     const json = JSON.parse(jsonText);
                     const segments = timelineUtils.getSegmentsFromData(json);
                     if (!segments.length) {
-                        const hint = Array.isArray(json) ? ' (root array was empty)' : ` (expected 'semanticSegments' or root array; got keys: ${Object.keys(json).slice(0, 5).join(', ')})`;
+                        const hint = Array.isArray(json)
+                            ? ' (root array was empty)'
+                            : ` (expected 'semanticSegments', 'timelineObjects', or root array; got keys: ${Object.keys(json).slice(0, 5).join(', ')})`;
                         throw new Error(`Invalid JSON structure. No timeline segments found${hint}`);
                     }
                     processAndRenderData(json);
@@ -850,42 +856,54 @@ function handleFileUpload(event) {
                     fail(error);
                 }
             }).catch(() => fail(new Error('Required script failed to load.')));
-        }
+        };
+        reader.onerror = () => fail(new Error('Could not read the selected file.'));
+        reader.readAsText(file);
+    }
 
-        setTimeout(() => {
-            requestAnimationFrame(() => {
-                if (typeof Worker === 'undefined') {
-                    runSync();
-                    return;
-                }
-                try {
-                    const worker = new Worker('timeline-worker.js');
-                    worker.onmessage = function (event) {
-                        const data = event.data;
-                        if (data.error) {
-                            fail(new Error(data.error));
-                            return;
-                        }
-                        applyProcessedDataFromWorker(data);
-                        done();
-                    };
-                    worker.onerror = function () {
-                        runSync();
-                    };
-                    worker.postMessage({
-                        jsonText,
-                        countryGeoJSON: countryGeoJSONCache || null,
-                        probabilityThreshold: getConfig('PROBABILITY_THRESHOLD', 0)
-                    });
-                } catch (err) {
-                    runSync();
-                }
-            });
-        }, 50);
-    };
-    // Let the user know we started processing
-    showLoadingScreen('Loading your Google Timeline file…');
-    reader.readAsText(file);
+    showLoadingScreen(sizeMb
+        ? `Reading ${sizeMb} MB Google Timeline file off the main thread…`
+        : 'Loading your Google Timeline file…');
+
+    // Ensure country boundaries are ready before worker processes trips & countries
+    Promise.resolve(typeof loadCountryGeoJSON === 'function' ? loadCountryGeoJSON() : null)
+        .catch(() => null)
+        .finally(() => {
+            if (typeof Worker === 'undefined') {
+                runSyncFromFile();
+                return;
+            }
+            try {
+                const worker = new Worker('timeline-worker.js');
+                worker.onmessage = function (event) {
+                    const data = event.data || {};
+                    if (data.type === 'progress') {
+                        if (data.message) showLoadingScreen(data.message);
+                        return;
+                    }
+                    if (data.error || data.type === 'error') {
+                        worker.terminate();
+                        fail(new Error(data.error || 'Worker parse failed'));
+                        return;
+                    }
+                    worker.terminate();
+                    applyProcessedDataFromWorker(data);
+                    done();
+                };
+                worker.onerror = function () {
+                    worker.terminate();
+                    runSyncFromFile();
+                };
+                // Pass File directly to Worker so 50MB–150MB+ raw text never duplicates on main thread
+                worker.postMessage({
+                    file,
+                    countryGeoJSON: countryGeoJSONCache || null,
+                    probabilityThreshold: getConfig('PROBABILITY_THRESHOLD', 0)
+                });
+            } catch (err) {
+                runSyncFromFile();
+            }
+        });
 }
 
 function loadDemoData() {
@@ -899,8 +917,9 @@ function loadDemoData() {
 
     (async () => {
         try {
+            const demoUrl = getConfig('DATA_DEMO_URL', 'assets/demo-timeline.json');
             const [response] = await Promise.all([
-                fetch(getConfig('DATA_DEMO_URL', 'data/demo.json')),
+                fetch(demoUrl).then((res) => (res.ok ? res : fetch('assets/demo-timeline.json'))),
                 loadCountryGeoJSON()
             ]);
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -928,18 +947,19 @@ function loadDemoData() {
 
 // Apply Worker result (allSegments, allLocations, years, initialStats) and update UI – same as processAndRenderData but without parse/process
 function applyProcessedDataFromWorker(payload) {
-    const { allSegments: segs, allLocations: locs, years, initialStats } = payload;
+    const { allSegments: segs, allLocations: locs, years, initialStats, initialAdvancedStats, trips } = payload;
     allSegments = segs;
     allLocations = locs;
+    allTrips = Array.isArray(trips) ? trips : (typeof timelineUtils.extractTrips === 'function' ? timelineUtils.extractTrips(allSegments) : []);
     mapYears = [...years];
     isDataLoaded = true;
 
     // Populate all-time stats cache and clear per-year cache
     cachedAllTimeStats = timelineUtils.calculateStats(allSegments);
-    cachedAllTimeAdvancedStats = timelineUtils.calculateAdvancedStats(allSegments);
+    cachedAllTimeAdvancedStats = initialAdvancedStats || timelineUtils.calculateAdvancedStats(allSegments);
     statsCacheByYear = {};
 
-    timelineUtils.Logger.info(`Parsed ${allLocations.length} locations`);
+    timelineUtils.Logger.info(`Parsed ${allLocations.length} locations and ${allTrips.length} trips`);
 
     const visitedCountries = Array.isArray(initialStats.countries) ? initialStats.countries : [];
     hideBackgroundGlobe();
@@ -966,6 +986,10 @@ function applyProcessedDataFromWorker(payload) {
         }
 
         document.body.classList.add('recap-loaded');
+        if (window.TripExplorer) {
+            window.TripExplorer.setGeoJSON(countryGeoJSONCache);
+            window.TripExplorer.setTrips(allTrips, selectedYear);
+        }
         renderDashboard();
 
         const uploadSection = document.getElementById('upload-section');
@@ -1002,6 +1026,7 @@ function processAndRenderData(json) {
 
     allSegments = processed.allSegments;
     allLocations = processed.allLocations;
+    allTrips = typeof timelineUtils.extractTrips === 'function' ? timelineUtils.extractTrips(allSegments) : [];
     const years = processed.years;
     mapYears = [...years];
     isDataLoaded = true;
@@ -1012,7 +1037,7 @@ function processAndRenderData(json) {
     cachedAllTimeAdvancedStats = timelineUtils.calculateAdvancedStats(allSegments);
     statsCacheByYear = {};
 
-    timelineUtils.Logger.info(`Parsed ${allLocations.length} locations`);
+    timelineUtils.Logger.info(`Parsed ${allLocations.length} locations and ${allTrips.length} trips`);
     timelineUtils.Logger.timeEnd('Data Processing');
 
     hideBackgroundGlobe();
@@ -1040,6 +1065,10 @@ function processAndRenderData(json) {
         }
 
         document.body.classList.add('recap-loaded');
+        if (window.TripExplorer) {
+            window.TripExplorer.setGeoJSON(countryGeoJSONCache);
+            window.TripExplorer.setTrips(allTrips, selectedYear);
+        }
         renderDashboard();
 
         const uploadSection = document.getElementById('upload-section');
@@ -1070,8 +1099,16 @@ function processAndRenderData(json) {
 
 // Main render function that updates all sections based on selectedYear
 function renderDashboard() {
-    // 1. Render Map
-    renderMarkers();
+    // 1. Render Map (skip dropping all-pins markers on top of an active single-trip route)
+    const hasActiveMapTrip = Boolean(
+        isMapOverlayOpen &&
+        window.TripExplorer &&
+        typeof window.TripExplorer.getActiveMapTrip === 'function' &&
+        window.TripExplorer.getActiveMapTrip()
+    );
+    if (!hasActiveMapTrip) {
+        renderMarkers();
+    }
 
     // 2. Resolve stats from cache or compute
     const currentYear = selectedYear ? parseInt(selectedYear) : null;
@@ -1132,6 +1169,9 @@ function renderDashboard() {
     renderVisitsInteractiveVisual(stats, statsSegments);
     renderSummaryInteractiveVisual(stats);
     renderLifetimeInteractiveVisual();
+    if (window.TripExplorer) {
+        window.TripExplorer.updateForYear(currentYear);
+    }
 
     // 8. Reveal Dashboard
     const dashboard = document.getElementById('dashboard-content');
@@ -2488,13 +2528,18 @@ const STORY_SHARE_CARDS = {
     records:    { id: 'records',    sectionId: 'story-records',            label: 'Personal Records',   kicker: 'Endurance Milestones' },
     eco:        { id: 'eco',        sectionId: 'story-eco',                label: 'Eco Impact',         kicker: 'Active Travel Impact' },
     summary:    { id: 'summary',    sectionId: 'travel-summary-card',      label: 'Around the Earth',   kicker: 'Orbital Summary' },
-    lifetime:   { id: 'lifetime',   sectionId: 'all-time-foreground-text', label: 'Lifetime Archive',   kicker: 'All-Time Record', forceOverall: true }
+    lifetime:   { id: 'lifetime',   sectionId: 'all-time-foreground-text', label: 'Lifetime Archive',   kicker: 'All-Time Record', forceOverall: true },
+    trips:      { id: 'trips',      sectionId: 'story-trips',              label: 'Trips',              kicker: 'Trips Through the Years' }
 };
 
 const SHARE_VERSIONS = [
     { id: 'live_card',   label: 'Website Card', caption: '' },
     { id: 'card_view',   label: 'Card View',    caption: '' },
     { id: 'poster_view', label: 'Map Poster',   caption: '' }
+];
+
+const TRIP_SHARE_VERSIONS = [
+    { id: 'trip_replay', label: 'Trip Replay', caption: 'Animated route replay', isAnimatedReplay: true }
 ];
 
 const LEGACY_TEMPLATE_TO_STORY_CARD = {
@@ -2504,7 +2549,8 @@ const LEGACY_TEMPLATE_TO_STORY_CARD = {
     countries: 'places',
     transport: 'transport',
     records: 'records',
-    eco: 'eco'
+    eco: 'eco',
+    trips: 'trips'
 };
 
 let sharePreviewState = {
@@ -2512,12 +2558,90 @@ let sharePreviewState = {
     activeCardId: 'distance',
     activeSectionEl: null,
     selectedVersionId: 'live_card',
-    cards: {}, // { live_card, card_view, poster_view }
+    selectedTripId: null, // null = All Trips summary, or a specific trip.id
+    openedFromWorldMap: false,
+    replayRafId: null,
+    cards: {},
     blob: null,
     url: null,
     filename: '',
     requestId: 0
 };
+
+function getSelectedShareTrip() {
+    if (sharePreviewState.activeCardId !== 'trips' || !sharePreviewState.selectedTripId) return null;
+    if (window.TripExplorer && typeof window.TripExplorer.getTripById === 'function') {
+        return window.TripExplorer.getTripById(sharePreviewState.selectedTripId);
+    }
+    return (allTrips || []).find((t) => t.id === sharePreviewState.selectedTripId) || null;
+}
+
+function getActiveShareVersions() {
+    return getSelectedShareTrip() ? TRIP_SHARE_VERSIONS : SHARE_VERSIONS;
+}
+
+function stopShareTripReplayLoop() {
+    if (sharePreviewState.replayRafId) {
+        cancelAnimationFrame(sharePreviewState.replayRafId);
+        sharePreviewState.replayRafId = null;
+    }
+}
+
+function renderShareTripSelector() {
+    const container = document.getElementById('share-trip-selector');
+    if (!container) return;
+
+    const trips = (window.TripExplorer && typeof window.TripExplorer.getTripsForYear === 'function')
+        ? window.TripExplorer.getTripsForYear(sharePreviewState.mode === 'year' ? selectedYear : null)
+        : (allTrips || []);
+
+    if (sharePreviewState.activeCardId !== 'trips' || !trips.length) {
+        container.classList.add('hidden');
+        container.innerHTML = '';
+        return;
+    }
+
+    // Ensure a specifically selected trip from another year is still shown in the chips
+    const selectedTrip = getSelectedShareTrip();
+    const list = selectedTrip && !trips.some((t) => t.id === selectedTrip.id)
+        ? [selectedTrip, ...trips]
+        : trips;
+
+    container.classList.remove('hidden');
+    container.innerHTML = '';
+
+    const makeChip = (label, tripId, isActive) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `share-trip-chip${isActive ? ' is-active' : ''}`;
+        btn.setAttribute('role', 'tab');
+        btn.setAttribute('aria-selected', String(isActive));
+        btn.textContent = label;
+        btn.title = label;
+        btn.addEventListener('click', () => {
+            if (sharePreviewState.selectedTripId === tripId) return;
+            sharePreviewState.selectedTripId = tripId;
+            sharePreviewState.selectedVersionId = tripId ? 'trip_replay' : 'live_card';
+            renderShareTripSelector();
+            generateSharePreview(sharePreviewState.mode, { softUpdate: false });
+        });
+        return btn;
+    };
+
+    container.appendChild(makeChip('All Trips', null, !sharePreviewState.selectedTripId));
+    list.forEach((trip) => {
+        const emoji = window.TripExplorer && typeof window.TripExplorer.getTripModeEmojis === 'function'
+            ? window.TripExplorer.getTripModeEmojis(trip, 1)[0]
+            : '🧭';
+        const isActive = sharePreviewState.selectedTripId === trip.id;
+        container.appendChild(makeChip(`${emoji} ${trip.title}`, trip.id, isActive));
+    });
+
+    const activeBtn = container.querySelector('.share-trip-chip.is-active');
+    if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+        activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+}
 
 function getActiveStoryCardSpec() {
     const vh = Math.max(1, window.innerHeight || 800);
@@ -2544,6 +2668,7 @@ function getActiveStoryCardSpec() {
 }
 
 function clearSharePreviewBlob() {
+    stopShareTripReplayLoop();
     Object.values(sharePreviewState.cards || {}).forEach((entry) => {
         if (entry && entry.url) {
             URL.revokeObjectURL(entry.url);
@@ -2560,7 +2685,8 @@ function getSelectedShareCard() {
 }
 
 function syncSelectedShareVersion(versionId, shouldScrollCarousel = false) {
-    const validVersion = SHARE_VERSIONS.find((v) => v.id === versionId) || SHARE_VERSIONS[0];
+    const versions = getActiveShareVersions();
+    const validVersion = versions.find((v) => v.id === versionId) || versions[0];
     sharePreviewState.selectedVersionId = validVersion.id;
 
     const entry = sharePreviewState.cards[validVersion.id] || null;
@@ -2579,8 +2705,23 @@ function syncSelectedShareVersion(versionId, shouldScrollCarousel = false) {
         btn.setAttribute('aria-selected', String(isActive));
     });
 
-    document.querySelectorAll('#share-swipe-dots .share-swipe-dot').forEach((dot) => {
-        dot.classList.toggle('is-active', dot.dataset.dotVersion === validVersion.id);
+    const hasMultiple = versions.length > 1;
+    const dotsWrap = document.getElementById('share-swipe-dots');
+    if (dotsWrap) {
+        dotsWrap.classList.toggle('hidden', !hasMultiple);
+    }
+
+    // Keep the swipe dots synchronized with active versions
+    const dots = document.querySelectorAll('#share-swipe-dots .share-swipe-dot');
+    dots.forEach((dot, i) => {
+        const ver = versions[i];
+        if (ver) {
+            dot.dataset.dotVersion = ver.id;
+            dot.classList.remove('hidden');
+            dot.classList.toggle('is-active', ver.id === validVersion.id);
+        } else {
+            dot.classList.add('hidden');
+        }
     });
 
     const slides = document.querySelectorAll('#share-carousel .share-slide');
@@ -2593,11 +2734,27 @@ function syncSelectedShareVersion(versionId, shouldScrollCarousel = false) {
         }
     });
 
-    const idx = SHARE_VERSIONS.findIndex((v) => v.id === validVersion.id);
+    const idx = versions.findIndex((v) => v.id === validVersion.id);
     const prevBtn = document.getElementById('share-carousel-prev');
     const nextBtn = document.getElementById('share-carousel-next');
-    if (prevBtn) prevBtn.disabled = idx <= 0;
-    if (nextBtn) nextBtn.disabled = idx >= SHARE_VERSIONS.length - 1;
+    if (prevBtn) {
+        prevBtn.disabled = !hasMultiple || idx <= 0;
+        prevBtn.classList.toggle('sm:flex', hasMultiple);
+    }
+    if (nextBtn) {
+        nextBtn.disabled = !hasMultiple || idx >= versions.length - 1;
+        nextBtn.classList.toggle('sm:flex', hasMultiple);
+    }
+
+    // Update Download button label for animated Trip Replay vs static PNG
+    const downloadBtn = document.getElementById('share-action-download');
+    if (downloadBtn) {
+        const dlLabel = downloadBtn.querySelector('span:last-child');
+        if (dlLabel) {
+            const isReplay = validVersion.id === 'trip_replay' && typeof MediaRecorder !== 'undefined';
+            dlLabel.textContent = isReplay ? 'Save Replay' : 'Save PNG';
+        }
+    }
 
     if (entry) {
         setSharePreviewUiState('ready');
@@ -2636,8 +2793,11 @@ function setSharePreviewUiState(state, message) {
     if (errorTextEl && message) {
         errorTextEl.textContent = message;
     }
-    if (prevBtn) prevBtn.classList.toggle('sm:flex', isReady);
-    if (nextBtn) nextBtn.classList.toggle('sm:flex', isReady);
+    const hasMultiple = getActiveShareVersions().length > 1;
+    if (prevBtn) prevBtn.classList.toggle('sm:flex', isReady && hasMultiple);
+    if (nextBtn) nextBtn.classList.toggle('sm:flex', isReady && hasMultiple);
+    const dotsWrap = document.getElementById('share-swipe-dots');
+    if (dotsWrap) dotsWrap.classList.toggle('hidden', !isReady || !hasMultiple);
 
     const activeCard = getSelectedShareCard();
     const canAct = isReady && Boolean(activeCard && activeCard.blob);
@@ -2645,17 +2805,7 @@ function setSharePreviewUiState(state, message) {
     if (nativeBtn) nativeBtn.disabled = !canAct;
     if (copyBtn) copyBtn.disabled = !canAct;
 
-    let supportsFileShare = false;
-    if (canAct && navigator.canShare) {
-        try {
-            const testFile = new File([activeCard.blob], activeCard.filename || 'travel-recap.png', {
-                type: 'image/png'
-            });
-            supportsFileShare = navigator.canShare({ files: [testFile] });
-        } catch (_) {
-            supportsFileShare = false;
-        }
-    }
+    const supportsFileShare = canAct && canUseNativeFileShare(activeCard.blob, activeCard.filename);
 
     if (nativeBtn && downloadBtn) {
         if (supportsFileShare) {
@@ -2681,7 +2831,7 @@ function setSharePreviewUiState(state, message) {
 
 let shareCloseTimer = null;
 
-function openShareDialog(preselectedCardOrTemplate, forceMode, initialVersionId) {
+function openShareDialog(preselectedCardOrTemplate, forceMode, initialVersionId, preselectedTripId) {
     if (!lastAllTimeStats || !lastYearStats) {
         showShareToast('Load a timeline first to share.', 'error');
         return;
@@ -2701,10 +2851,30 @@ function openShareDialog(preselectedCardOrTemplate, forceMode, initialVersionId)
         shareCloseTimer = null;
     }
 
-    // Resolve which particular story card is being shared
+    // If user clicks Share while viewing the World Map (#map-overlay), preserve map context:
+    // - Active trip route -> share that exact trip
+    // - All-pins world map -> share Lifetime World Archive (avoid falling back to #story-trips while #all-time-foreground-text is hidden)
+    let resolvedTripId = preselectedTripId || null;
     let cardId = null;
     let sectionEl = null;
-    if (typeof preselectedCardOrTemplate === 'string') {
+    const openedFromWorldMap = Boolean(isMapOverlayOpen);
+    if (!preselectedCardOrTemplate && openedFromWorldMap) {
+        const activeMapTrip = (window.TripExplorer && typeof window.TripExplorer.getActiveMapTrip === 'function')
+            ? window.TripExplorer.getActiveMapTrip()
+            : null;
+        if (activeMapTrip) {
+            cardId = 'trips';
+            resolvedTripId = activeMapTrip.id;
+            sectionEl = null;
+        } else {
+            cardId = 'lifetime';
+            resolvedTripId = null;
+            sectionEl = null;
+        }
+    }
+
+    // Resolve which particular story card is being shared
+    if (!cardId && typeof preselectedCardOrTemplate === 'string') {
         if (STORY_SHARE_CARDS[preselectedCardOrTemplate]) {
             cardId = preselectedCardOrTemplate;
         } else if (LEGACY_TEMPLATE_TO_STORY_CARD[preselectedCardOrTemplate]) {
@@ -2715,7 +2885,7 @@ function openShareDialog(preselectedCardOrTemplate, forceMode, initialVersionId)
         const active = getActiveStoryCardSpec();
         cardId = active.spec.id;
         sectionEl = active.el;
-    } else {
+    } else if (!sectionEl && !openedFromWorldMap) {
         sectionEl = document.getElementById(STORY_SHARE_CARDS[cardId].sectionId);
     }
 
@@ -2732,12 +2902,20 @@ function openShareDialog(preselectedCardOrTemplate, forceMode, initialVersionId)
 
     sharePreviewState.activeCardId = spec.id;
     sharePreviewState.activeSectionEl = sectionEl;
-    sharePreviewState.selectedVersionId = initialVersionId === 'poster_view' || preselectedCardOrTemplate === 'map_poster'
-        ? 'poster_view'
-        : (initialVersionId === 'card_view' ? 'card_view' : 'live_card');
+    sharePreviewState.selectedTripId = spec.id === 'trips' ? resolvedTripId : null;
+    sharePreviewState.openedFromWorldMap = openedFromWorldMap;
+
+    if (spec.id === 'trips' && sharePreviewState.selectedTripId) {
+        sharePreviewState.selectedVersionId = 'trip_replay';
+    } else {
+        sharePreviewState.selectedVersionId = initialVersionId === 'poster_view' || preselectedCardOrTemplate === 'map_poster'
+            ? 'poster_view'
+            : (initialVersionId === 'card_view' ? 'card_view' : 'live_card');
+    }
 
     if (shareBtn) shareBtn.classList.add('is-share-active');
     updateShareDialogHeading();
+    renderShareTripSelector();
 
     if (dialog) {
         dialog.classList.remove('hidden');
@@ -2875,13 +3053,17 @@ function drawCanvasFluidRibbons(ctx, w, h, colors, seed = 1) {
 
 function closeShareDialog() {
     sharePreviewState.requestId += 1;
+    stopShareTripReplayLoop();
     const dialog = document.getElementById('share-dialog');
     const shareBtn = document.getElementById('taskbar-share');
+    const tripSelector = document.getElementById('share-trip-selector');
     if (shareBtn) shareBtn.classList.remove('is-share-active');
+    if (tripSelector) tripSelector.classList.add('hidden');
 
     // Smoothly fade the underlying story card back into place
     document.querySelectorAll('.is-sharing-out').forEach((el) => el.classList.remove('is-sharing-out'));
     sharePreviewState.activeSectionEl = null;
+    sharePreviewState.openedFromWorldMap = false;
 
     if (dialog) {
         dialog.classList.remove('is-open');
@@ -3447,94 +3629,59 @@ async function captureLiveGlobeCanvas() {
     }
 }
 
-async function captureOverviewVisual(mode) {
+/** Render a crisp, CORS-safe, theme-matched 2D World Map visual for share images opened from #map-overlay */
+async function captureWorldMapVisual(mode, data) {
+    if (!window.MapPosterEngine || typeof window.MapPosterEngine.renderWorldMapPoster !== 'function') {
+        return null;
+    }
+    if (!countryGeoJSONCache && typeof loadCountryGeoJSON === 'function') {
+        try { await loadCountryGeoJSON(); } catch (_) { /* continue gracefully */ }
+    }
+
+    const themeId = typeof getActiveMapPosterThemeId === 'function'
+        ? getActiveMapPosterThemeId()
+        : window.MapPosterEngine.DEFAULT_MAP_POSTER_THEME;
+    const useOverall = mode === 'overall' || sharePreviewState.activeCardId === 'lifetime';
+    const locs = useOverall
+        ? allLocations
+        : allLocations.filter((l) => l.startTime && selectedYear && new Date(l.startTime).getFullYear() === parseInt(selectedYear, 10));
+    const effectiveLocs = locs.length > 0 ? locs : allLocations;
+    const visitedCountries = (data && Array.isArray(data.countriesList))
+        ? data.countriesList
+        : Array.from(new Set(effectiveLocs.map((l) => l.country).filter(Boolean)));
+    const totalKm = data ? (data.totalKm || 0) : 0;
+
+    const mapCanvas = document.createElement('canvas');
+    mapCanvas.width = 1600;
+    mapCanvas.height = 900;
+    window.MapPosterEngine.renderWorldMapPoster(mapCanvas, {
+        themeId,
+        worldGeoJSON: countryGeoJSONCache,
+        visitedCountries,
+        locations: effectiveLocs,
+        totalKm,
+        isPosterLayout: false,
+        showRoutes: true,
+        showGraticule: false
+    });
+    return mapCanvas;
+}
+
+async function captureOverviewVisual(mode, data) {
     const mapOverlay = document.getElementById('map-overlay');
-    const isMapOpen = mapOverlay && !mapOverlay.classList.contains('hidden');
-    const mapContainer = document.getElementById('map-container-wrapper');
-    let useMapBackground = Boolean(isMapOpen && mapContainer && map);
+    const isMapOpen = Boolean(sharePreviewState.openedFromWorldMap || (mapOverlay && !mapOverlay.classList.contains('hidden')));
 
-    if (!useMapBackground) {
-        const directGlobeCanvas = await captureLiveGlobeCanvas();
-        if (directGlobeCanvas) {
-            return { capturedCanvas: directGlobeCanvas, useMapBackground: false };
+    // Only use the 2D World Map image when Share was opened from the World Map (#map-overlay);
+    // keep the live 3D Globe visual whenever Share is opened from the Globe Map / story cards.
+    if (isMapOpen) {
+        const worldMapCanvas = await captureWorldMapVisual(mode, data);
+        if (worldMapCanvas) {
+            return { capturedCanvas: worldMapCanvas, useMapBackground: true };
         }
     }
 
-    const isDark = document.body.classList.contains('dark');
-    const themeBackground = isDark ? '#070d14' : '#f5f7fa';
-    const pixelRatio = 2;
-
-    try {
-        await ensureHtmlToImageLoaded();
-    } catch (_) {
-        return { capturedCanvas: null, useMapBackground: false };
-    }
-
-    const origin = window.location.origin;
-    const externalStyles = [];
-    Array.from(document.querySelectorAll('link[rel="stylesheet"]')).forEach((link) => {
-        try {
-            const href = link.getAttribute('href') || '';
-            if (!href) return;
-            const url = new URL(href, document.baseURI);
-            if (url.origin !== origin) {
-                externalStyles.push(link);
-                link.parentNode && link.parentNode.removeChild(link);
-            }
-        } catch (_) { /* ignore */ }
-    });
-
-    const origGetContext = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (contextId, options) {
-        if (contextId === '2d') {
-            options = options && typeof options === 'object'
-                ? { ...options, willReadFrequently: true }
-                : { willReadFrequently: true };
-        }
-        return origGetContext.call(this, contextId, options);
-    };
-
-    const captureNode = async (node) => htmlToImage.toCanvas(node, {
-        backgroundColor: themeBackground,
-        pixelRatio,
-        filter: (domNode) => {
-            if (domNode.id === 'share-dialog') return false;
-            if (domNode.tagName === 'IMG') {
-                const src = domNode.getAttribute('src') || '';
-                if (src.startsWith('file://')) return false;
-            }
-            return true;
-        },
-        style: {
-            margin: '0',
-            transform: 'none',
-            opacity: '1'
-        }
-    });
-
-    let capturedCanvas = null;
-    try {
-        if (useMapBackground && mapContainer) {
-            mapContainer.classList.add('share-capture');
-            try {
-                capturedCanvas = await captureNode(mapContainer);
-            } catch (mapCaptureErr) {
-                logWarn('Map capture failed; falling back to globe capture', mapCaptureErr);
-                useMapBackground = false;
-            } finally {
-                mapContainer.classList.remove('share-capture');
-            }
-        }
-
-        if (!capturedCanvas) {
-            capturedCanvas = await captureLiveGlobeCanvas();
-        }
-    } finally {
-        externalStyles.forEach((link) => document.head.appendChild(link));
-        HTMLCanvasElement.prototype.getContext = origGetContext;
-    }
-
-    return { capturedCanvas, useMapBackground };
+    const directGlobeCanvas = await captureLiveGlobeCanvas();
+    return { capturedCanvas: directGlobeCanvas, useMapBackground: false };
 }
 
 function getSingleCardShareMeta(cardId, data) {
@@ -3642,6 +3789,26 @@ function getSingleCardShareMeta(cardId, data) {
                 posterTitle: 'WORLD ATLAS',
                 posterSubtitle: `${data.countriesCount} Countries · ${data.totalKm.toLocaleString()} km`
             };
+        case 'trips': {
+            const tripsList = (window.TripExplorer && typeof window.TripExplorer.getTripsForYear === 'function')
+                ? window.TripExplorer.getTripsForYear(sharePreviewState.mode === 'year' ? selectedYear : null)
+                : (allTrips || []);
+            const totalTripsKm = tripsList.reduce((s, t) => s + (t.totalDistanceKm || 0), 0);
+            return {
+                kicker: `${data.subtitle} · Trips`,
+                sectionTitle: `${tripsList.length} ${tripsList.length === 1 ? 'Trip' : 'Trips'}`,
+                rows: tripsList.slice(0, 4).map((t) => {
+                    const em = window.TripExplorer ? window.TripExplorer.getTripModeEmojis(t, 2).join(' ') : '';
+                    return {
+                        primary: t.title,
+                        value: `${Math.round(t.totalDistanceKm || 0).toLocaleString()} km`,
+                        meta: `${t.durationDays}d ${em}`.trim()
+                    };
+                }),
+                posterTitle: `${tripsList.length} ${tripsList.length === 1 ? 'TRIP' : 'TRIPS'}`,
+                posterSubtitle: `${totalTripsKm.toLocaleString()} km · ${data.subtitle}`
+            };
+        }
         case 'summary':
         default:
             return {
@@ -3726,8 +3893,8 @@ function wrapCanvasTextLines(ctx, text, maxWidth, maxLines = 3) {
     return lines.slice(0, maxLines);
 }
 
-/** Version 1 (Live Website Card): hero text above centered live globe, MapToPoster top/bottom fading, supporting text below globe, and MYTRAVELRECAP.COM footer */
-function drawExactLiveWebsiteCardShare(ctx, w, h, cardId, data, capturedGlobeCanvas) {
+/** Version 1 (Live Website Card): hero text above centered live globe (or 2D World Map when shared from #map-overlay), MapToPoster top/bottom fading, supporting text below, and MYTRAVELRECAP.COM footer */
+function drawExactLiveWebsiteCardShare(ctx, w, h, cardId, data, capturedGlobeCanvas, useMapBackground = false) {
     const pal = getSharePosterThemePalette();
     const t = pal.theme;
     const toRgba = pal.toRgba;
@@ -3736,27 +3903,67 @@ function drawExactLiveWebsiteCardShare(ctx, w, h, cardId, data, capturedGlobeCan
     ctx.fillStyle = t.bg;
     ctx.fillRect(0, 0, w, h);
 
-    // 2. Centered 3D Globe sitting cleanly & visibly in the middle band (y ≈ 550..1240)
-    const globeDrawSize = Math.round(w * 0.94);
-    const globeCenterY = 895;
-    const gx = Math.round((w - globeDrawSize) / 2);
-    const gy = Math.round(globeCenterY - globeDrawSize / 2);
-    if (capturedGlobeCanvas && capturedGlobeCanvas.width > 0) {
+    // 2. Centered World Map band (when opened from World Map) OR Centered 3D Globe (when opened from Globe Map / cards)
+    if (useMapBackground && capturedGlobeCanvas && capturedGlobeCanvas.width > 0) {
+        const bandTop = 445;
+        const bandH = 850;
+        const srcAspect = capturedGlobeCanvas.width / Math.max(1, capturedGlobeCanvas.height);
+        const dstAspect = w / bandH;
+        let drawW = w;
+        let drawH = bandH;
+        if (srcAspect > dstAspect) {
+            drawH = bandH;
+            drawW = bandH * srcAspect;
+        } else {
+            drawW = w;
+            drawH = w / srcAspect;
+        }
+        const dx = Math.round((w - drawW) / 2);
+        const dy = Math.round(bandTop + (bandH - drawH) / 2);
+
         ctx.save();
-        ctx.globalAlpha = t.isDark ? 0.96 : 0.94;
-        ctx.drawImage(capturedGlobeCanvas, gx, gy, globeDrawSize, globeDrawSize);
+        ctx.beginPath();
+        ctx.rect(0, bandTop, w, bandH);
+        ctx.clip();
+        ctx.globalAlpha = t.isDark ? 0.94 : 0.92;
+        ctx.drawImage(capturedGlobeCanvas, dx, dy, drawW, drawH);
+
+        // Soft vertical edge blends so the world map melts cleanly into the card canvas
+        const edgeH = 140;
+        const topBlend = ctx.createLinearGradient(0, bandTop, 0, bandTop + edgeH);
+        topBlend.addColorStop(0, toRgba(t.bg, 1));
+        topBlend.addColorStop(1, toRgba(t.bg, 0));
+        ctx.fillStyle = topBlend;
+        ctx.fillRect(0, bandTop, w, edgeH);
+
+        const botBlend = ctx.createLinearGradient(0, bandTop + bandH - edgeH, 0, bandTop + bandH);
+        botBlend.addColorStop(0, toRgba(t.bg, 0));
+        botBlend.addColorStop(1, toRgba(t.bg, 1));
+        ctx.fillStyle = botBlend;
+        ctx.fillRect(0, bandTop + bandH - edgeH, w, edgeH);
         ctx.restore();
     } else {
-        ctx.save();
-        const r = Math.round(w * 0.315);
-        ctx.fillStyle = toRgba(t.water || t.bg, 0.85);
-        ctx.strokeStyle = toRgba(t.road_primary || t.text, 0.48);
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(w * 0.5, globeCenterY, r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
+        const globeDrawSize = Math.round(w * 0.94);
+        const globeCenterY = 895;
+        const gx = Math.round((w - globeDrawSize) / 2);
+        const gy = Math.round(globeCenterY - globeDrawSize / 2);
+        if (capturedGlobeCanvas && capturedGlobeCanvas.width > 0) {
+            ctx.save();
+            ctx.globalAlpha = t.isDark ? 0.96 : 0.94;
+            ctx.drawImage(capturedGlobeCanvas, gx, gy, globeDrawSize, globeDrawSize);
+            ctx.restore();
+        } else {
+            ctx.save();
+            const r = Math.round(w * 0.315);
+            ctx.fillStyle = toRgba(t.water || t.bg, 0.85);
+            ctx.strokeStyle = toRgba(t.road_primary || t.text, 0.48);
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(w * 0.5, globeCenterY, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+        }
     }
 
     // 3. Signature MapToPoster top & bottom vertical fade gradients (matching the 3rd poster!)
@@ -4077,6 +4284,27 @@ function drawExactLiveWebsiteCardShare(ctx, w, h, cardId, data, capturedGlobeCan
             drawKineticFooter(narrative, belowGlobeY + 40);
             break;
         }
+        case 'trips': {
+            const tripsList = (window.TripExplorer && typeof window.TripExplorer.getTripsForYear === 'function')
+                ? window.TripExplorer.getTripsForYear(sharePreviewState.mode === 'year' ? selectedYear : null)
+                : (allTrips || []);
+            const countText = `${tripsList.length} ${tripsList.length === 1 ? 'Trip' : 'Trips'}`;
+            const totalTripsKm = tripsList.reduce((s, t) => s + (t.totalDistanceKm || 0), 0);
+
+            drawLines([countText], 230, 140, '800 132px "Bricolage Grotesque", "DM Sans", sans-serif', pal.ink);
+            drawLines([`${totalTripsKm.toLocaleString()} km mapped across your journeys`], 360, 46, '600 34px "DM Sans", sans-serif', pal.accent);
+
+            let curY = belowGlobeY + 10;
+            tripsList.slice(0, 4).forEach((t, idx) => {
+                const em = window.TripExplorer ? window.TripExplorer.getTripModeEmojis(t, 2).join(' ') : '';
+                ctx.font = '800 42px "Bricolage Grotesque", "DM Sans", sans-serif';
+                curY = drawLines([truncateCanvasText(ctx, t.title, maxTextW - 20)], curY, 52, ctx.font, idx === 0 ? pal.accent : pal.ink);
+                const metaLine = `${t.durationDays}d · ${Math.round(t.totalDistanceKm || 0).toLocaleString()} km ${em}`.trim();
+                curY = drawLines([truncateCanvasText(ctx, metaLine, maxTextW)], curY + 2, 36, '600 26px "JetBrains Mono", monospace', pal.inkMuted);
+                curY += 24;
+            });
+            break;
+        }
         case 'summary':
         default: {
             const pct = readCleanDomText('world-percentage', `${data.tripsDisplay}`);
@@ -4108,8 +4336,8 @@ function drawExactLiveWebsiteCardShare(ctx, w, h, cardId, data, capturedGlobeCan
     ctx.restore();
 }
 
-/** Version 2 (Card View): editorial card edition with centered 3D globe */
-function drawSingleCardViewShare(ctx, w, h, cardId, data, capturedGlobeCanvas) {
+/** Version 2 (Card View): editorial card edition with centered 3D globe (or full-bleed World Map when shared from #map-overlay) */
+function drawSingleCardViewShare(ctx, w, h, cardId, data, capturedGlobeCanvas, useMapBackground = false) {
     const pal = getSharePosterThemePalette();
     const t = pal.theme;
     const toRgba = pal.toRgba;
@@ -4119,28 +4347,48 @@ function drawSingleCardViewShare(ctx, w, h, cardId, data, capturedGlobeCanvas) {
     ctx.fillStyle = t.bg;
     ctx.fillRect(0, 0, w, h);
 
-    // 2. Editorial side-framed 3D Globe sweeping across the side edge behind the typography
-    const globeDrawSize = Math.round(w * 1.48);
-    const gx = Math.round(w * 0.14);
-    const gy = Math.round((h - globeDrawSize) * 0.5);
-    if (capturedGlobeCanvas && capturedGlobeCanvas.width > 0) {
+    // 2. Full-bleed World Map backdrop (when opened from World Map) OR Editorial side-framed 3D Globe (Globe Map / cards)
+    if (useMapBackground && capturedGlobeCanvas && capturedGlobeCanvas.width > 0) {
+        const srcAspect = capturedGlobeCanvas.width / Math.max(1, capturedGlobeCanvas.height);
+        const dstAspect = w / h;
+        let drawW = w;
+        let drawH = h;
+        if (srcAspect > dstAspect) {
+            drawH = h;
+            drawW = h * srcAspect;
+        } else {
+            drawW = w;
+            drawH = w / srcAspect;
+        }
+        const dx = Math.round((w - drawW) / 2);
+        const dy = Math.round((h - drawH) / 2);
         ctx.save();
-        ctx.globalAlpha = t.isDark ? 0.68 : 0.62;
-        ctx.drawImage(capturedGlobeCanvas, gx, gy, globeDrawSize, globeDrawSize);
+        ctx.globalAlpha = t.isDark ? 0.54 : 0.46;
+        ctx.drawImage(capturedGlobeCanvas, dx, dy, drawW, drawH);
         ctx.restore();
     } else {
-        ctx.save();
-        const r = Math.round(w * 0.5);
-        const cx = Math.round(w * 0.88);
-        const cy = h * 0.5;
-        ctx.fillStyle = toRgba(t.water || t.bg, 0.65);
-        ctx.strokeStyle = toRgba(t.road_primary || t.text, 0.42);
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
+        const globeDrawSize = Math.round(w * 1.48);
+        const gx = Math.round(w * 0.14);
+        const gy = Math.round((h - globeDrawSize) * 0.5);
+        if (capturedGlobeCanvas && capturedGlobeCanvas.width > 0) {
+            ctx.save();
+            ctx.globalAlpha = t.isDark ? 0.68 : 0.62;
+            ctx.drawImage(capturedGlobeCanvas, gx, gy, globeDrawSize, globeDrawSize);
+            ctx.restore();
+        } else {
+            ctx.save();
+            const r = Math.round(w * 0.5);
+            const cx = Math.round(w * 0.88);
+            const cy = h * 0.5;
+            ctx.fillStyle = toRgba(t.water || t.bg, 0.65);
+            ctx.strokeStyle = toRgba(t.road_primary || t.text, 0.42);
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+        }
     }
 
     // 3. Signature MapToPoster top & bottom vertical fade gradients (matching the 3rd poster!)
@@ -4309,6 +4557,7 @@ async function renderSingleCardVersionBlob(cardId, versionId, mode, data, captur
     const storyCtx = storyCanvas.getContext('2d', { willReadFrequently: true });
     if (!storyCtx) throw new Error('Share canvas unavailable.');
 
+    const useMapBackground = Boolean(capturedVisual && capturedVisual.useMapBackground);
     if (versionId === 'poster_view') {
         await drawSingleCardPosterShare(storyCanvas, cardId, data, mode);
     } else if (versionId === 'live_card') {
@@ -4318,7 +4567,8 @@ async function renderSingleCardVersionBlob(cardId, versionId, mode, data, captur
             SHARE_IMAGE_HEIGHT,
             cardId,
             data,
-            capturedVisual ? capturedVisual.capturedCanvas : null
+            capturedVisual ? capturedVisual.capturedCanvas : null,
+            useMapBackground
         );
     } else {
         drawSingleCardViewShare(
@@ -4327,7 +4577,8 @@ async function renderSingleCardVersionBlob(cardId, versionId, mode, data, captur
             SHARE_IMAGE_HEIGHT,
             cardId,
             data,
-            capturedVisual ? capturedVisual.capturedCanvas : null
+            capturedVisual ? capturedVisual.capturedCanvas : null,
+            useMapBackground
         );
     }
 
@@ -4346,6 +4597,35 @@ async function renderShareCardBlob(templateId, mode, data, capturedVisual) {
     return renderSingleCardVersionBlob(mappedCard, versionId, mode, data, capturedVisual);
 }
 
+async function renderSingleTripShareBlob(trip, versionId) {
+    if (!countryGeoJSONCache && typeof loadCountryGeoJSON === 'function') {
+        try { await loadCountryGeoJSON(); } catch (_) { /* continue gracefully */ }
+    }
+    const theme = getSharePosterThemePalette().theme;
+    const canvas = document.createElement('canvas');
+    canvas.width = SHARE_IMAGE_WIDTH;
+    canvas.height = SHARE_IMAGE_HEIGHT;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) throw new Error('Share canvas unavailable.');
+
+    if (window.TripExplorer && typeof window.TripExplorer.drawTripShareCard === 'function') {
+        window.TripExplorer.drawTripShareCard(ctx, SHARE_IMAGE_WIDTH, SHARE_IMAGE_HEIGHT, trip, theme, {
+            geoJSON: countryGeoJSONCache,
+            isPoster: versionId === 'poster_view',
+            isReplay: versionId === 'trip_replay',
+            progress: versionId === 'trip_replay' ? 0.68 : 1
+        });
+    }
+
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error(`Could not render trip share card (${versionId}).`);
+    const slug = String(trip.title || 'trip').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 36) || 'trip';
+    return {
+        blob,
+        filename: `travel-recap-${trip.year || 'trip'}-${slug}-${versionId}.png`
+    };
+}
+
 async function generateSharePreview(mode, options = {}) {
     const spec = STORY_SHARE_CARDS[sharePreviewState.activeCardId] || STORY_SHARE_CARDS.distance;
     const effectiveMode = spec.forceOverall ? 'overall' : (mode === 'overall' || !selectedYear ? 'overall' : 'year');
@@ -4354,6 +4634,8 @@ async function generateSharePreview(mode, options = {}) {
     const softUpdate = Boolean(options.softUpdate) && Object.keys(sharePreviewState.cards || {}).length > 0;
 
     updateShareDialogHeading();
+    renderShareTripSelector();
+
     const carouselEl = document.getElementById('share-carousel');
     if (softUpdate && carouselEl) {
         carouselEl.classList.add('is-updating');
@@ -4366,13 +4648,110 @@ async function generateSharePreview(mode, options = {}) {
             await document.fonts.ready.catch(() => {});
         }
 
-        const capturedVisual = await captureOverviewVisual(effectiveMode);
-        if (reqId !== sharePreviewState.requestId) return;
+        const selectedTrip = getSelectedShareTrip();
+
+        // Dedicated Single-Trip Share Preview: shows ONLY the user's selected trip (Live Animated Trip Replay + Static Card + Framed Poster)
+        if (spec.id === 'trips' && selectedTrip && window.TripExplorer) {
+            const renderedVersions = await Promise.all(
+                TRIP_SHARE_VERSIONS.map(async (ver) => {
+                    const res = await renderSingleTripShareBlob(selectedTrip, ver.id);
+                    return { id: ver.id, label: ver.label, isAnimatedReplay: Boolean(ver.isAnimatedReplay), ...res };
+                })
+            );
+            if (reqId !== sharePreviewState.requestId) return;
+
+            clearSharePreviewBlob();
+            if (carouselEl) {
+                carouselEl.innerHTML = '';
+                carouselEl.classList.remove('is-updating');
+                carouselEl.classList.remove('is-revealed');
+                void carouselEl.offsetWidth;
+                carouselEl.classList.add('is-revealed');
+            }
+
+            let liveReplayCanvas = null;
+
+            renderedVersions.forEach((item) => {
+                const url = URL.createObjectURL(item.blob);
+                sharePreviewState.cards[item.id] = {
+                    blob: item.blob,
+                    url,
+                    filename: item.filename,
+                    isAnimatedReplay: item.isAnimatedReplay,
+                    tripId: selectedTrip.id
+                };
+
+                if (carouselEl) {
+                    const slide = document.createElement('button');
+                    slide.type = 'button';
+                    slide.className = 'share-slide';
+                    slide.dataset.versionId = item.id;
+                    slide.setAttribute('aria-label', `Select ${item.label}`);
+
+                    const frame = document.createElement('div');
+                    frame.className = 'share-slide-frame';
+
+                    if (item.isAnimatedReplay) {
+                        const animCanvas = document.createElement('canvas');
+                        animCanvas.width = 540;
+                        animCanvas.height = 960;
+                        animCanvas.className = 'share-replay-canvas';
+                        animCanvas.setAttribute('aria-label', `${selectedTrip.title} animated trip replay`);
+                        frame.appendChild(animCanvas);
+                        liveReplayCanvas = animCanvas;
+                    } else {
+                        const img = document.createElement('img');
+                        img.src = url;
+                        img.alt = `${selectedTrip.title} — ${item.label}`;
+                        img.className = 'share-slide-img';
+                        frame.appendChild(img);
+                    }
+
+                    slide.appendChild(frame);
+                    slide.addEventListener('click', () => {
+                        syncSelectedShareVersion(item.id, true);
+                    });
+                    carouselEl.appendChild(slide);
+                }
+            });
+
+            // Start live animated Trip Replay loop with moving transport emojis!
+            if (liveReplayCanvas) {
+                const replayCtx = liveReplayCanvas.getContext('2d');
+                const theme = getSharePosterThemePalette().theme;
+                const loopDurationMs = 4800;
+                const holdMs = 900;
+                const totalCycle = loopDurationMs + holdMs;
+                const startTs = performance.now();
+
+                const tickReplay = (now) => {
+                    if (reqId !== sharePreviewState.requestId) return;
+                    const elapsed = (now - startTs) % totalCycle;
+                    const progress = Math.min(1, elapsed / loopDurationMs);
+                    if (replayCtx) {
+                        window.TripExplorer.drawTripShareCard(replayCtx, liveReplayCanvas.width, liveReplayCanvas.height, selectedTrip, theme, {
+                            geoJSON: countryGeoJSONCache,
+                            isReplay: true,
+                            progress
+                        });
+                    }
+                    sharePreviewState.replayRafId = requestAnimationFrame(tickReplay);
+                };
+                sharePreviewState.replayRafId = requestAnimationFrame(tickReplay);
+            }
+
+            setSharePreviewUiState('ready');
+            syncSelectedShareVersion(sharePreviewState.selectedVersionId || 'trip_replay', !softUpdate);
+            return;
+        }
 
         const data = buildShareDataset(effectiveMode, true);
         if (!data) {
             throw new Error('No share details available yet.');
         }
+
+        const capturedVisual = await captureOverviewVisual(effectiveMode, data);
+        if (reqId !== sharePreviewState.requestId) return;
 
         // Render 3 swipeable versions (Website Card, Card View & Map Poster) for THIS particular card
         const renderedVersions = await Promise.all(
@@ -4434,38 +4813,120 @@ async function generateSharePreview(mode, options = {}) {
     }
 }
 
-async function sharePreviewNative() {
+async function resolveActiveShareExportBlob() {
     const activeCard = getSelectedShareCard();
-    if (!activeCard || !activeCard.blob) return;
-    const file = new File([activeCard.blob], activeCard.filename || 'travel-recap.png', {
-        type: activeCard.blob.type || 'image/png'
-    });
+    if (!activeCard || !activeCard.blob) return null;
 
-    try {
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            await navigator.share({
-                files: [file],
-                title: 'Travel Recap',
-                text: 'My Travel Recap @ www.mytravelrecap.com',
-                url: 'https://www.mytravelrecap.com'
-            });
-            showShareToast('Shared successfully.', 'success');
-        } else {
-            triggerDownload(activeCard.blob, activeCard.filename);
-            showShareToast('Image downloaded.', 'info');
+    if (activeCard.isAnimatedReplay && window.TripExplorer && typeof window.TripExplorer.recordTripReplayVideo === 'function') {
+        const trip = getSelectedShareTrip();
+        if (trip) {
+            try {
+                showShareToast('Rendering trip replay…', 'info');
+                const theme = getSharePosterThemePalette().theme;
+                const res = await window.TripExplorer.recordTripReplayVideo(trip, theme);
+                if (res && res.blob) {
+                    const baseName = (activeCard.filename || 'trip-replay.png').replace(/\.png$/i, '');
+                    return {
+                        blob: res.blob,
+                        filename: `${baseName}.${res.ext || 'webm'}`,
+                        mime: res.mime || res.blob.type || 'video/webm',
+                        isVideo: res.ext !== 'png'
+                    };
+                }
+            } catch (err) {
+                timelineUtils.Logger.warn('Video replay capture failed, falling back to PNG', err);
+            }
         }
-    } catch (error) {
-        if (error && error.name === 'AbortError') return;
-        timelineUtils.Logger.error('Error sharing preview image:', error);
-        showShareToast('Could not open share sheet. Try Download instead.', 'error');
+    }
+
+    return {
+        blob: activeCard.blob,
+        filename: activeCard.filename || `travel-recap-${sharePreviewState.mode}.png`,
+        mime: activeCard.blob.type || 'image/png',
+        isVideo: false
+    };
+}
+
+let nativeShareBlockedByEnvironment = false;
+
+function canUseNativeFileShare(blob, filename) {
+    if (nativeShareBlockedByEnvironment) return false;
+    if (!blob || typeof navigator === 'undefined' || typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') {
+        return false;
+    }
+    try {
+        const policy = document.permissionsPolicy || document.featurePolicy;
+        if (policy && typeof policy.allowsFeature === 'function') {
+            if (!policy.allowsFeature('web-share')) return false;
+        } else if (typeof window !== 'undefined' && window.self !== window.top) {
+            // Embedded cross-origin iframes reject navigator.share() with NotAllowedError when web-share is not granted
+            return false;
+        }
+    } catch (_) {
+        if (typeof window !== 'undefined' && window.self !== window.top) return false;
+    }
+    try {
+        const testFile = new File([blob], filename || 'travel-recap.png', {
+            type: blob.type || 'image/png'
+        });
+        return Boolean(navigator.canShare({ files: [testFile] }));
+    } catch (_) {
+        return false;
     }
 }
 
-function downloadSharePreview() {
+async function sharePreviewNative() {
     const activeCard = getSelectedShareCard();
     if (!activeCard || !activeCard.blob) return;
-    triggerDownload(activeCard.blob, activeCard.filename || `travel-recap-${sharePreviewState.mode}.png`);
-    showShareToast('Share image downloaded.', 'success');
+
+    const isAnimatedReplay = Boolean(activeCard.isAnimatedReplay);
+    const exported = await resolveActiveShareExportBlob();
+    if (!exported || !exported.blob) return;
+
+    const file = new File([exported.blob], exported.filename, {
+        type: exported.mime
+    });
+
+    try {
+        if (canUseNativeFileShare(exported.blob, exported.filename)) {
+            await navigator.share({
+                files: [file],
+                title: 'Travel Recap',
+                text: 'My Travel Recap @ www.mytravelrecap.com'
+            });
+            showShareToast('Shared successfully.', 'success');
+            return;
+        }
+        triggerDownload(exported.blob, exported.filename);
+        showShareToast(exported.isVideo ? 'Trip replay saved.' : 'Image saved for sharing.', 'success');
+    } catch (error) {
+        if (error && error.name === 'AbortError') return;
+        const msg = String((error && error.message) || error || '').toLowerCase();
+        const isPermissionOrGestureBlocked = Boolean(
+            (error && (error.name === 'NotAllowedError' || error.name === 'SecurityError')) ||
+            msg.includes('permission denied') ||
+            msg.includes('not allowed')
+        );
+        if (isPermissionOrGestureBlocked) {
+            if (!isAnimatedReplay) {
+                nativeShareBlockedByEnvironment = true;
+                setSharePreviewUiState('ready');
+            }
+            triggerDownload(exported.blob, exported.filename);
+            showShareToast(exported.isVideo ? 'Trip replay saved.' : 'Image saved for sharing.', 'success');
+            return;
+        }
+        timelineUtils.Logger.warn('Native share unavailable, downloading instead:', error);
+        triggerDownload(exported.blob, exported.filename);
+        showShareToast(exported.isVideo ? 'Trip replay saved.' : 'Image downloaded.', 'info');
+    }
+}
+
+async function downloadSharePreview() {
+    const exported = await resolveActiveShareExportBlob();
+    if (!exported || !exported.blob) return;
+    triggerDownload(exported.blob, exported.filename);
+    showShareToast(exported.isVideo ? 'Trip replay video downloaded.' : 'Share image downloaded.', 'success');
 }
 
 async function copySharePreview() {
@@ -4495,7 +4956,7 @@ function initShareControls() {
     const prevButton = document.getElementById('share-carousel-prev');
     const nextButton = document.getElementById('share-carousel-next');
 
-    // Bottom bar share button shares ONLY the currently visible story card
+    // Bottom bar share button shares ONLY the currently visible story card (or active map trip)
     if (shareButton) {
         shareButton.addEventListener('click', () => openShareDialog());
     }
@@ -4523,35 +4984,38 @@ function initShareControls() {
 
     document.addEventListener('keydown', (event) => {
         if (!dialog || dialog.classList.contains('hidden')) return;
+        const versions = getActiveShareVersions();
         if (event.key === 'Escape') {
             closeShareDialog();
         } else if (event.key === 'ArrowRight') {
-            const idx = SHARE_VERSIONS.findIndex((v) => v.id === sharePreviewState.selectedVersionId);
-            if (idx < SHARE_VERSIONS.length - 1) {
-                syncSelectedShareVersion(SHARE_VERSIONS[idx + 1].id, true);
+            const idx = versions.findIndex((v) => v.id === sharePreviewState.selectedVersionId);
+            if (idx < versions.length - 1) {
+                syncSelectedShareVersion(versions[idx + 1].id, true);
             }
         } else if (event.key === 'ArrowLeft') {
-            const idx = SHARE_VERSIONS.findIndex((v) => v.id === sharePreviewState.selectedVersionId);
+            const idx = versions.findIndex((v) => v.id === sharePreviewState.selectedVersionId);
             if (idx > 0) {
-                syncSelectedShareVersion(SHARE_VERSIONS[idx - 1].id, true);
+                syncSelectedShareVersion(versions[idx - 1].id, true);
             }
         }
     });
 
     if (prevButton) {
         prevButton.addEventListener('click', () => {
-            const idx = SHARE_VERSIONS.findIndex((v) => v.id === sharePreviewState.selectedVersionId);
+            const versions = getActiveShareVersions();
+            const idx = versions.findIndex((v) => v.id === sharePreviewState.selectedVersionId);
             if (idx > 0) {
-                syncSelectedShareVersion(SHARE_VERSIONS[idx - 1].id, true);
+                syncSelectedShareVersion(versions[idx - 1].id, true);
             }
         });
     }
 
     if (nextButton) {
         nextButton.addEventListener('click', () => {
-            const idx = SHARE_VERSIONS.findIndex((v) => v.id === sharePreviewState.selectedVersionId);
-            if (idx < SHARE_VERSIONS.length - 1) {
-                syncSelectedShareVersion(SHARE_VERSIONS[idx + 1].id, true);
+            const versions = getActiveShareVersions();
+            const idx = versions.findIndex((v) => v.id === sharePreviewState.selectedVersionId);
+            if (idx < versions.length - 1) {
+                syncSelectedShareVersion(versions[idx + 1].id, true);
             }
         });
     }
@@ -6062,6 +6526,9 @@ function initGlobeMapReveal() {
     let clickHandlerAttached = false;
 
     function openInteractiveMapFromGlobe() {
+        if (window.TripExplorer && typeof window.TripExplorer.clearMapTripMode === 'function') {
+            window.TripExplorer.clearMapTripMode();
+        }
         globeMapOpened = true;
         globeContainer.style.opacity = '0';
         if (hint) hint.style.opacity = '0';
@@ -6099,8 +6566,11 @@ function initGlobeMapReveal() {
     }
 
     // When overlay is closed (X or fullscreen toggle), reset globe-open state so globe becomes visible again
-    // and allow reopening the map by clicking the globe again
+    // and clear any active trip route overlay cleanly
     window.addEventListener('map-overlay-closed', () => {
+        if (window.TripExplorer && typeof window.TripExplorer.clearMapTripMode === 'function') {
+            window.TripExplorer.clearMapTripMode();
+        }
         globeMapOpened = false;
         clickHandlerAttached = false;
         setMobileModalOpen(false);
@@ -6602,6 +7072,9 @@ function setActiveMapPosterTheme(themeId, options = {}) {
         renderWorldAtlasMap();
         renderStudioPosterPreview();
         renderEndShareablePostersCard();
+        if (window.TripExplorer) {
+            window.TripExplorer.refreshTheme();
+        }
         // If share overlay is open, smoothly cross-fade both versions in the new theme
         const dialog = document.getElementById('share-dialog');
         if (dialog && !dialog.classList.contains('hidden')) {
@@ -6901,6 +7374,61 @@ function initMapPosterStudio() {
     renderMapPosterThemeStrip('map-poster-theme-strip', false);
     renderMapPosterThemeStrip('end-posters-theme-strip', true);
     setActiveMapPosterTheme(mapPosterStudioState.themeId, { skipSave: true, skipRender: true });
+
+    function openTripOnWorldMap(trip) {
+        if (!trip || !window.TripExplorer) return;
+        const mapOverlay = document.getElementById('map-overlay');
+        if (!mapOverlay) return;
+
+        isMapOverlayOpen = true;
+        setMobileModalOpen(true);
+        mapOverlay.classList.remove('hidden');
+
+        // Hide all-pins markers while inspecting a single trip route so the route & emojis are crystal clear
+        if (markersOverlay) {
+            markersOverlay.setMap(null);
+            markersOverlay = null;
+        }
+
+        ensureMapLibrariesLoaded().then(() => {
+            requestAnimationFrame(() => {
+                if (!isMapInitialized) {
+                    initMap();
+                }
+                if (map) {
+                    applyGoogleMapTheme(currentStyle);
+                    window.TripExplorer.showTripOnMapOverlay(trip, map);
+                } else {
+                    window.TripExplorer.showTripOnMapOverlay(trip, null);
+                }
+            });
+        }).catch(() => {
+            // Seamlessly render the cartographic trip map inside the same #map-overlay if Google Maps API key is unavailable
+            window.TripExplorer.showTripOnMapOverlay(trip, null);
+        });
+    }
+
+    if (window.TripExplorer) {
+        window.TripExplorer.init({
+            geoJSON: countryGeoJSONCache || null,
+            getTheme: () => window.MapPosterEngine.getMapPosterTheme(getActiveMapPosterThemeId()),
+            onOpenTripOnMap: openTripOnWorldMap,
+            onShareTrip: (trip) => {
+                if (trip) {
+                    openShareDialog('trips', null, 'trip_replay', trip.id);
+                }
+            },
+            onShowAllPins: () => {
+                ensureMapLibrariesLoaded().then(() => {
+                    if (!isMapInitialized) initMap();
+                    if (map) {
+                        applyGoogleMapTheme(currentStyle);
+                        renderMarkers();
+                    }
+                }).catch(() => {});
+            }
+        });
+    }
 
     // Wire end Shareable Posters card timeframe tabs
     const endYearBtn = document.getElementById('end-posters-mode-year');

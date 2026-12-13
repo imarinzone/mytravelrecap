@@ -254,4 +254,203 @@ describe('Timeline Utilities', () => {
         });
     });
 
+    describe('extractTrips', () => {
+        test('should detect multi-stop trips away from home with route legs', () => {
+            const segments = [
+                {
+                    startTime: '2023-02-10T08:00:00Z',
+                    endTime: '2023-02-12T18:00:00Z',
+                    visit: {
+                        topCandidate: {
+                            placeId: 'home-nyc',
+                            semanticType: 'INFERRED_HOME',
+                            placeLocation: { latLng: '40.7128°, -74.0060°', name: 'New York' }
+                        }
+                    }
+                },
+                {
+                    startTime: '2023-03-14T11:00:00Z',
+                    endTime: '2023-03-14T18:45:00Z',
+                    activity: {
+                        start: { latLng: '40.6413°, -73.7781°' },
+                        end: { latLng: '51.4700°, -0.4543°' },
+                        distanceMeters: 5540000,
+                        topCandidate: { type: 'FLYING' }
+                    }
+                },
+                {
+                    startTime: '2023-03-14T20:00:00Z',
+                    endTime: '2023-03-18T11:00:00Z',
+                    visit: {
+                        topCandidate: {
+                            placeId: 'london',
+                            placeLocation: { latLng: '51.5074°, -0.1278°', name: 'London' }
+                        }
+                    }
+                },
+                {
+                    startTime: '2023-03-18T12:00:00Z',
+                    endTime: '2023-03-18T14:30:00Z',
+                    activity: {
+                        start: { latLng: '51.5319°, -0.1263°' },
+                        end: { latLng: '48.8809°, 2.3553°' },
+                        distanceMeters: 456000,
+                        topCandidate: { type: 'IN_TRAIN' }
+                    }
+                },
+                {
+                    startTime: '2023-03-18T15:00:00Z',
+                    endTime: '2023-03-22T10:00:00Z',
+                    visit: {
+                        topCandidate: {
+                            placeId: 'paris',
+                            placeLocation: { latLng: '48.8566°, 2.3522°', name: 'Paris' }
+                        }
+                    }
+                },
+                {
+                    startTime: '2023-03-23T10:00:00Z',
+                    endTime: '2023-03-25T10:00:00Z',
+                    visit: {
+                        topCandidate: {
+                            placeId: 'home-nyc',
+                            semanticType: 'INFERRED_HOME',
+                            placeLocation: { latLng: '40.7128°, -74.0060°', name: 'New York' }
+                        }
+                    }
+                }
+            ];
+
+            const trips = timelineUtils.extractTrips(segments);
+            expect(trips.length).toBe(1);
+            expect(trips[0].year).toBe(2023);
+            expect(trips[0].title).toBe('New York → London → Paris');
+            expect(trips[0].places.length).toBe(2);
+            expect(trips[0].routeLegs.length).toBe(2);
+            expect(trips[0].routeLegs[0].isFlight).toBe(true);
+            expect(trips[0].routeLegs[0].emoji).toBe('✈️');
+            expect(trips[0].routeLegs[1].mode).toBe('IN_TRAIN');
+            expect(trips[0].routeLegs[1].emoji).toBe('🚆');
+            expect(trips[0].totalDistanceKm).toBe(5996);
+        });
+
+        test('should format domestic same-country trips as Origin City, State → Destination City, State instead of country', () => {
+            const indiaSegments = [
+                {
+                    startTime: '2024-08-01T08:00:00Z',
+                    endTime: '2024-08-09T20:00:00Z',
+                    visit: {
+                        topCandidate: {
+                            placeId: 'home-blr',
+                            semanticType: 'INFERRED_HOME',
+                            placeLocation: { latLng: '12.9716°, 77.5946°' }
+                        }
+                    }
+                },
+                {
+                    startTime: '2024-08-10T07:00:00Z',
+                    endTime: '2024-08-10T10:30:00Z',
+                    activity: {
+                        start: { latLng: '12.9716°, 77.5946°' },
+                        end: { latLng: '12.2958°, 76.6394°' },
+                        distanceMeters: 145000,
+                        topCandidate: { type: 'IN_PASSENGER_VEHICLE' }
+                    }
+                },
+                {
+                    startTime: '2024-08-10T11:00:00Z',
+                    endTime: '2024-08-12T16:00:00Z',
+                    visit: {
+                        topCandidate: {
+                            placeId: 'mysuru-palace',
+                            placeLocation: { latLng: '12.2958°, 76.6394°' }
+                        }
+                    }
+                },
+                {
+                    startTime: '2024-08-13T10:00:00Z',
+                    endTime: '2024-08-15T10:00:00Z',
+                    visit: {
+                        topCandidate: {
+                            placeId: 'home-blr',
+                            semanticType: 'INFERRED_HOME',
+                            placeLocation: { latLng: '12.9716°, 77.5946°' }
+                        }
+                    }
+                }
+            ];
+
+            const trips = timelineUtils.extractTrips(indiaSegments);
+            expect(trips.length).toBe(1);
+            expect(trips[0].isSameCountry).toBe(true);
+            expect(trips[0].title).toBe('Bengaluru, Karnataka → Mysuru, Karnataka');
+            expect(trips[0].routeLegs[0].emoji).toBe('🚗');
+        });
+
+        test('should extract explicit timelineMemory.trip with timelinePath trail', () => {
+            const segments = [
+                {
+                    startTime: '2024-06-01T08:00:00Z',
+                    endTime: '2024-06-05T18:00:00Z',
+                    timelineMemory: {
+                        trip: { distanceFromOriginKms: 420 }
+                    }
+                },
+                {
+                    startTime: '2024-06-01T08:00:00Z',
+                    endTime: '2024-06-01T11:00:00Z',
+                    timelinePath: [
+                        { point: '35.6762°, 139.6503°', durationMinutesOffsetFromStartTime: '0' },
+                        { point: '35.3000°, 138.0000°', durationMinutesOffsetFromStartTime: '60' },
+                        { point: '35.0116°, 135.7681°', durationMinutesOffsetFromStartTime: '120' }
+                    ]
+                },
+                {
+                    startTime: '2024-06-01T12:00:00Z',
+                    endTime: '2024-06-05T10:00:00Z',
+                    visit: {
+                        topCandidate: {
+                            placeId: 'kyoto',
+                            placeLocation: { latLng: '35.0116°, 135.7681°', name: 'Kyoto' }
+                        }
+                    }
+                }
+            ];
+
+            const trips = timelineUtils.extractTrips(segments);
+            expect(trips.length).toBe(1);
+            expect(trips[0].source).toBe('memory');
+            expect(trips[0].isSameCountry).toBe(true);
+            expect(trips[0].title).toBe('Tokyo → Kyoto');
+            expect(trips[0].routeLegs.length).toBeGreaterThan(0);
+            expect(trips[0].routeLegs[0].points.length).toBeGreaterThanOrEqual(2);
+        });
+
+        test('should normalize classic Google Takeout timelineObjects', () => {
+            const takeout = {
+                timelineObjects: [
+                    {
+                        placeVisit: {
+                            location: { latitudeE7: 488566000, longitudeE7: 23522000, name: 'Paris', placeId: 'p1' },
+                            duration: { startTimestamp: '2022-07-01T10:00:00Z', endTimestamp: '2022-07-04T10:00:00Z' }
+                        }
+                    },
+                    {
+                        activitySegment: {
+                            startLocation: { latitudeE7: 488566000, longitudeE7: 23522000 },
+                            endLocation: { latitudeE7: 457640000, longitudeE7: 48357000 },
+                            distance: 465000,
+                            activityType: 'IN_TRAIN',
+                            duration: { startTimestamp: '2022-07-04T10:30:00Z', endTimestamp: '2022-07-04T12:30:00Z' }
+                        }
+                    }
+                ]
+            };
+            const segments = timelineUtils.getSegmentsFromData(takeout);
+            expect(segments.length).toBe(2);
+            expect(segments[0].visit.topCandidate.placeLocation.name).toBe('Paris');
+            expect(segments[1].activity.distanceMeters).toBe(465000);
+        });
+    });
+
 });
