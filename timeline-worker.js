@@ -2,13 +2,35 @@
  * Web Worker: read & parse large (50MB–150MB+) Google Timeline JSON off the main thread,
  * extract visits/locations/stats/trips + route polylines, and strip bulky raw GPS arrays before postMessage.
  */
-importScripts('https://cdn.jsdelivr.net/npm/rbush@3.0.1/rbush.min.js', 'timeline-utils.js');
+const WORKER_ASSET_VERSION = '20261213d';
+importScripts(
+    'https://cdn.jsdelivr.net/npm/rbush@3.0.1/rbush.min.js',
+    `timeline-utils.js?v=${WORKER_ASSET_VERSION}`
+);
+
+function getTimelineUtils() {
+    let utils = (typeof self !== 'undefined' && self.timelineUtils) || (typeof timelineUtils !== 'undefined' ? timelineUtils : null);
+    if (!utils || typeof utils.extractTrips !== 'function') {
+        try {
+            importScripts(`timeline-utils.js?v=${WORKER_ASSET_VERSION}&cb=${Date.now()}`);
+            utils = (typeof self !== 'undefined' && self.timelineUtils) || (typeof timelineUtils !== 'undefined' ? timelineUtils : null);
+        } catch (reloadErr) {
+            // Fall through and let caller handle gracefully
+        }
+    }
+    return utils;
+}
 
 self.onmessage = async function (e) {
     const { file, jsonText: rawJsonText, countryGeoJSON, probabilityThreshold } = e.data || {};
     try {
-        if (countryGeoJSON && typeof timelineUtils !== 'undefined' && timelineUtils.setCountryGeoJSON) {
-            timelineUtils.setCountryGeoJSON(countryGeoJSON);
+        const utils = getTimelineUtils();
+        if (!utils || typeof utils.processTimelineData !== 'function') {
+            throw new Error('Timeline utilities failed to load in worker.');
+        }
+
+        if (countryGeoJSON && typeof utils.setCountryGeoJSON === 'function') {
+            utils.setCountryGeoJSON(countryGeoJSON);
         }
 
         let jsonText = rawJsonText;
@@ -33,7 +55,7 @@ self.onmessage = async function (e) {
         // Release raw 50MB+ string immediately for GC
         jsonText = null;
 
-        const segments = timelineUtils.getSegmentsFromData(json);
+        const segments = utils.getSegmentsFromData(json);
         if (!segments.length) {
             const hint = Array.isArray(json)
                 ? ' (root array was empty)'
@@ -43,15 +65,19 @@ self.onmessage = async function (e) {
 
         self.postMessage({ type: 'progress', message: `Analyzing ${segments.length.toLocaleString()} timeline segments…` });
         const options = probabilityThreshold != null ? { probabilityThreshold } : {};
-        const processed = timelineUtils.processTimelineData(json, options);
+        const processed = utils.processTimelineData(json, options);
 
         self.postMessage({ type: 'progress', message: 'Detecting trips & building route lines…' });
-        const trips = timelineUtils.extractTrips(processed.allSegments);
-        const initialStats = timelineUtils.calculateStats(processed.allSegments);
-        const initialAdvancedStats = timelineUtils.calculateAdvancedStats(processed.allSegments);
+        const trips = typeof utils.extractTrips === 'function'
+            ? utils.extractTrips(processed.allSegments)
+            : null;
+        const initialStats = utils.calculateStats(processed.allSegments);
+        const initialAdvancedStats = utils.calculateAdvancedStats(processed.allSegments);
 
         // Strip bulky raw timelinePath arrays before sending across Worker boundary
-        const lightSegments = timelineUtils.stripHeavyPathsFromSegments(processed.allSegments);
+        const lightSegments = typeof utils.stripHeavyPathsFromSegments === 'function'
+            ? utils.stripHeavyPathsFromSegments(processed.allSegments)
+            : processed.allSegments;
 
         const payload = {
             type: 'result',

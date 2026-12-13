@@ -270,6 +270,14 @@ class Globe {
         this.renderOverlay(performance.now());
     }
 
+    setVisitedCountries(countriesList) {
+        const list = Array.isArray(countriesList) ? countriesList : [];
+        this.visitedCountries = new Set(list.map((c) => String(c || '').toLowerCase()).filter(Boolean));
+        if (this.countries) {
+            this.updateTheme();
+        }
+    }
+
     getScreenGeometry() {
         if (!this.svg || !this.svg.node()) return null;
         const svgRect = this.svg.node().getBoundingClientRect();

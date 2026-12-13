@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Global Leaderboard — My Travel Recap</title>
+    <meta name="description" content="Explore top global travelers ranked by all-time highest distance, countries visited, states explored, visits, trips, and CO2 saved.">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="tailwind.css?v=20261213i">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+        rel="stylesheet" crossorigin="anonymous">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" crossorigin="anonymous">
+
+    <style>
+        body {
+            font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--poster-bg, #0A1628);
+            min-height: 100vh;
+            color: var(--poster-ink, #f8fafc);
+            transition: background-color 0.45s ease, color 0.35s ease;
+        }
+
+        body.dark {
+            background: var(--poster-bg, #0A1628);
+            color: var(--poster-ink, #f8fafc);
+        }
+
+        .timeline-modern-wrapper {
+            display: flex;
+            justify-content: center;
+            width: 100%;
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        .timeline-modern-container {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 4px;
+            background: transparent;
+            border-radius: 9999px;
+            overflow-x: auto;
+            overflow-y: hidden;
+            max-width: 100%;
+            -webkit-overflow-scrolling: touch;
+            touch-action: pan-x;
+            scroll-snap-type: x proximity;
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+            position: relative;
+        }
+
+        .timeline-modern-container::-webkit-scrollbar {
+            display: none;
+        }
+
+        #top-control-bar {
+            background: transparent;
+            border: none;
+            box-shadow: none;
+        }
+
+        .taskbar-shell {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            padding: 10px 12px;
+        }
+
+        .taskbar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 8px 14px;
+            border-radius: 999px;
+            background: var(--poster-surface-glass, rgba(9, 17, 27, 0.74));
+            border: 1px solid var(--poster-hairline, rgba(248, 250, 252, 0.15));
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            max-width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .taskbar::-webkit-scrollbar {
+            display: none;
+        }
+
+        #year-timeline-bar .taskbar-shell {
+            pointer-events: auto;
+            justify-content: center;
+            padding: 0 10px;
+            width: 100%;
+            max-width: 100%;
+            overflow: visible;
+        }
+
+        #year-timeline-bar .taskbar {
+            display: inline-flex;
+            align-items: center;
+            width: auto;
+            max-width: min(94vw, 600px);
+            min-height: 0;
+            overflow: hidden;
+            padding: 5px 8px;
+            background: var(--poster-surface-glass, rgba(9, 17, 27, 0.74));
+            border: 1px solid var(--poster-hairline, rgba(248, 250, 252, 0.15));
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+        }
+
+        #year-timeline-bar .taskbar-section {
+            min-width: 0;
+            max-width: 100%;
+            flex: 1 1 auto;
+            gap: 0;
+        }
+
+        .taskbar-section {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .taskbar-divider {
+            width: 1px;
+            height: 24px;
+            background: var(--poster-hairline, rgba(248, 250, 252, 0.16));
+        }
+
+        .timeline-year-btn {
+            flex: 0 0 auto;
+            scroll-snap-align: center;
+            padding: 6px 12px;
+            border-radius: 9999px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--poster-ink-muted, rgba(248, 250, 252, 0.74));
+            background: transparent;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: background-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+        }
+
+        .timeline-year-btn:hover {
+            color: var(--poster-ink, #f8fafc);
+            background: var(--poster-surface-elevated, rgba(248, 250, 252, 0.08));
+        }
+
+        #year-timeline-bar .timeline-year-btn.active {
+            background: var(--poster-accent, #38bdf8);
+            color: var(--poster-accent-contrast, #0a121e);
+        }
+
+        @media (max-width: 767px) {
+            #year-timeline-bar .taskbar {
+                max-width: calc(100vw - 20px);
+                padding: 4px 6px;
+            }
+
+            #year-timeline-bar .timeline-year-btn {
+                padding: 6px 10px;
+                font-size: 12px;
+            }
+        }
+
+        .globe-svg {
+            filter: drop-shadow(0 18px 42px rgba(0, 0, 0, 0.45));
+            transition: filter 0.3s ease;
+        }
+
+        .lb-row {
+            transition: background-color 150ms ease;
+        }
+
+        .lb-row:hover {
+            background: var(--poster-surface-elevated, rgba(255, 255, 255, 0.07));
+        }
+
+        .lb-row-me {
+            background: var(--poster-accent-soft, rgba(56, 189, 248, 0.14));
+        }
+
+        .lb-skeleton {
+            background: linear-gradient(90deg, var(--poster-surface-elevated) 25%, var(--poster-surface-elevated-hover) 50%, var(--poster-surface-elevated) 75%);
+            background-size: 200% 100%;
+            animation: lbPulse 1.4s ease-in-out infinite;
+        }
+
+        @keyframes lbPulse {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+    </style>
+</head>
+
+<body class="dark antialiased transition-colors duration-300" id="app-body">
+    <!-- Top Floating Stat Nav Bar (exact same floating glass dock as the main page's Year bar) -->
+    <div id="year-timeline-bar" class="fixed top-4 left-0 right-0 z-[450] pointer-events-none">
+        <div class="taskbar-shell pointer-events-auto" id="year-timeline-shell">
+            <div class="taskbar pointer-events-auto">
+                <div class="taskbar-section">
+                    <div class="timeline-modern-wrapper">
+                        <div id="lb-sort-tabs" class="timeline-modern-container" role="tablist" aria-label="Rank travelers by stat">
+                            <button type="button" role="tab" data-sort="distance" aria-selected="true" class="timeline-year-btn active">Distance</button>
+                            <button type="button" role="tab" data-sort="countries" aria-selected="false" class="timeline-year-btn">Countries</button>
+                            <button type="button" role="tab" data-sort="states" aria-selected="false" class="timeline-year-btn">States</button>
+                            <button type="button" role="tab" data-sort="visits" aria-selected="false" class="timeline-year-btn">Visits</button>
+                            <button type="button" role="tab" data-sort="trips" aria-selected="false" class="timeline-year-btn">Trips</button>
+                            <button type="button" role="tab" data-sort="co2" aria-selected="false" class="timeline-year-btn">CO₂ Saved</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Floating Control Bar (exact same unified MapToPoster theme + action dock as the main page) -->
+    <div id="top-control-bar" class="fixed bottom-6 left-0 right-0 z-[450] transition-colors duration-300 pointer-events-none">
+        <div class="taskbar-shell pointer-events-auto">
+            <div class="taskbar taskbar-unified">
+                <!-- Back to top -->
+                <div class="taskbar-section shrink-0">
+                    <button id="taskbar-top" type="button"
+                        class="earth-action-btn inline-flex items-center justify-center w-9 h-9 rounded-full border transition-colors cursor-pointer"
+                        aria-label="Back to top" title="Back to top">
+                        <span class="material-icons-round text-sm">north</span>
+                    </button>
+                </div>
+
+                <!-- Back to Recap / Upload -->
+                <div class="taskbar-section shrink-0">
+                    <a href="/" id="taskbar-home"
+                        class="earth-action-btn inline-flex items-center justify-center w-9 h-9 rounded-full border transition-colors"
+                        aria-label="Back to My Travel Recap" title="Back to My Travel Recap">
+                        <span class="material-icons-round text-sm">public</span>
+                    </a>
+                </div>
+
+                <span class="taskbar-divider shrink-0"></span>
+
+                <!-- Integrated Horizontal MapToPoster Theme Swatches -->
+                <div class="taskbar-section taskbar-themes-wrap">
+                    <div id="bottom-theme-strip" class="bottom-theme-strip" role="radiogroup" aria-label="Map theme">
+                        <!-- 17 MapToPoster theme swatches populated by JS -->
+                    </div>
+                </div>
+
+                <span class="taskbar-divider shrink-0"></span>
+
+                <!-- Open / Share Digital Passport (opens signed-in user's or top traveler's passport) -->
+                <div class="taskbar-section shrink-0">
+                    <button id="taskbar-share" type="button"
+                        class="earth-action-btn hidden inline-flex items-center justify-center w-9 h-9 rounded-full border transition-colors cursor-pointer"
+                        aria-label="Open Digital Passport" title="Open Digital Passport">
+                        <span class="material-icons-round text-sm">ios_share</span>
+                    </button>
+                </div>
+
+                <!-- Sign in / Sign out -->
+                <div class="taskbar-section shrink-0">
+                    <button id="lb-auth-btn" type="button"
+                        class="earth-action-btn inline-flex items-center justify-center w-9 h-9 rounded-full border transition-colors cursor-pointer"
+                        aria-label="Sign in with Google" title="Sign in with Google">
+                        <span class="material-icons-round text-sm" id="lb-auth-icon">login</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quiet Persistent Footer (identical to main page) -->
+    <div class="fixed bottom-0 left-0 right-0 z-[290] pointer-events-none">
+        <p class="text-center poster-ink-muted text-xs pb-1 flex items-center justify-center gap-1.5 flex-wrap transition-colors duration-300">
+            <span class="pointer-events-auto">Built in India by
+                <a href="https://github.com/imarinzone"
+                    class="underline landing-footer-link transition-colors">@imarinzone</a>
+            </span>
+            <span class="pointer-events-auto opacity-60" aria-hidden="true">·</span>
+            <span class="pointer-events-auto">
+                <a href="https://buymeacoffee.com/imarinzone" target="_blank" rel="noopener noreferrer"
+                    class="inline-flex items-center poster-ink-muted landing-footer-accent transition-colors"
+                    title="Buy me a coffee" aria-label="Buy me a coffee">
+                    <span class="material-icons-round text-base" aria-hidden="true">local_cafe</span>
+                </a>
+            </span>
+        </p>
+    </div>
+
+    <!-- Spinning 3D Globe in Background (exact same fixed centered globe as the main page) -->
+    <div id="bg-globe-container"
+        class="fixed inset-0 m-auto w-[320px] h-[320px] sm:w-[500px] sm:h-[500px] z-0 opacity-35 pointer-events-none transition-opacity duration-1000 flex items-center justify-center">
+    </div>
+
+    <main class="max-w-5xl mx-auto px-4 sm:px-6 pt-24 pb-32 relative z-10 space-y-8">
+        <!-- Frameless Hero Header (matches index.html typography) -->
+        <header class="text-center max-w-3xl mx-auto">
+            <p class="font-atlas-mono text-xs poster-accent tracking-widest uppercase mb-2" id="lb-active-stat-kicker">
+                Ranked by Distance
+            </p>
+            <h1 class="font-poster text-4xl sm:text-6xl font-extrabold tracking-tight poster-ink transition-colors duration-300">
+                Global Leaderboard
+            </h1>
+            <p class="text-sm sm:text-base poster-ink-muted mt-3 leading-relaxed">
+                All-time highest records &amp; verified Digital Passports from opted-in travelers.
+            </p>
+            <div class="mt-5 flex flex-wrap items-center justify-center gap-3">
+                <div class="relative w-full sm:w-72">
+                    <span class="material-icons-round text-base poster-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+                    <input type="search" id="lb-search-input" maxlength="60" placeholder="Search name or #ID…"
+                        aria-label="Search traveler name or traveler ID"
+                        class="lb-card-input w-full pl-10 pr-3.5 py-2.5 rounded-full text-sm focus:outline-none" />
+                </div>
+                <div class="font-atlas-mono tabular-nums text-xs poster-ink-muted px-3 py-2">
+                    <span id="lb-total-travelers" class="font-bold poster-ink">—</span> ranked travelers
+                </div>
+                <a href="/"
+                    class="earth-action-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold border whitespace-nowrap transition-colors">
+                    <span class="material-icons-round text-sm" aria-hidden="true">upload_file</span>
+                    <span>Upload Timeline</span>
+                </a>
+            </div>
+        </header>
+
+        <!-- Localized Error Banner -->
+        <div id="lb-error-banner" class="hidden rounded-2xl border border-rose-500/40 bg-rose-500/15 px-4 py-3 text-sm text-rose-200 flex items-center justify-between gap-4 backdrop-blur-md" role="alert">
+            <span id="lb-error-message">Could not load leaderboard.</span>
+            <button type="button" id="lb-retry-btn" class="px-3 py-1.5 rounded-lg bg-rose-500/25 hover:bg-rose-500/35 text-xs font-semibold whitespace-nowrap cursor-pointer">
+                Retry
+            </button>
+        </div>
+
+        <!-- QR / Direct Link Traveler Spotlight (shown when ?userId=<id> is queried) -->
+        <section id="lb-spotlight-section" class="hidden passport-spread-shell rounded-2xl p-6 sm:p-7" aria-live="polite">
+            <div id="lb-spotlight-content" class="w-full space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-current/15">
+                    <div class="min-w-0">
+                        <p id="lb-spotlight-kicker" class="font-atlas-mono text-[11px] poster-accent tracking-widest uppercase">Traveler Record · ID #0</p>
+                        <h2 id="lb-spotlight-name" class="font-poster text-2xl sm:text-4xl font-extrabold poster-ink truncate mt-0.5">Traveler</h2>
+                        <p id="lb-spotlight-rank-line" class="font-atlas-mono tabular-nums text-xs poster-ink-muted mt-1"></p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <button type="button" id="lb-spotlight-passport-btn"
+                            class="landing-primary-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer"
+                            aria-label="Preview full Digital Passport passbook image">
+                            <span class="material-icons-round text-sm" aria-hidden="true">menu_book</span>
+                            <span>Preview Digital Passport</span>
+                        </button>
+                        <button type="button" id="lb-spotlight-clear-btn"
+                            class="earth-action-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border whitespace-nowrap cursor-pointer">
+                            <span class="material-icons-round text-sm" aria-hidden="true">close</span>
+                            <span>Show All Travelers</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="lb-spotlight-stats-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                    <!-- Complete stats populated safely via DOM -->
+                </div>
+
+                <div class="pt-3 border-t border-current/10 flex flex-wrap items-center justify-between gap-3">
+                    <div id="lb-spotlight-flags" class="flex items-center flex-wrap gap-1.5"></div>
+                    <button type="button" id="lb-spotlight-copy-link"
+                        class="inline-flex items-center gap-1.5 text-xs font-semibold poster-accent underline underline-offset-4 whitespace-nowrap cursor-pointer">
+                        <span class="material-icons-round text-sm" aria-hidden="true">link</span>
+                        <span id="lb-spotlight-copy-label">Copy Stats Link</span>
+                    </button>
+                </div>
+            </div>
+
+            <div id="lb-spotlight-not-found" class="hidden py-6 text-center space-y-3">
+                <p id="lb-spotlight-not-found-text" class="text-sm poster-ink-muted">No traveler found for this ID.</p>
+                <button type="button" id="lb-spotlight-reset-btn"
+                    class="earth-action-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold border cursor-pointer">
+                    <span>View All Travelers</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Signed-In Opted-In User Rank + Button to Open Personal Digital Passport Preview -->
+        <section id="lb-my-rank-banner" class="hidden passport-spread-shell rounded-2xl p-5 sm:p-6">
+            <div class="w-full space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-current/15">
+                    <div class="flex items-center gap-3.5 min-w-0">
+                        <div class="font-atlas-mono tabular-nums text-2xl sm:text-3xl font-extrabold poster-accent shrink-0" id="lb-my-rank-number">#1</div>
+                        <div class="min-w-0">
+                            <p id="lb-my-rank-kicker" class="font-atlas-mono text-[10px] poster-accent tracking-widest uppercase">Your Personal Digital Passport</p>
+                            <div class="font-poster font-extrabold text-lg sm:text-xl poster-ink truncate" id="lb-my-rank-name">Your Profile</div>
+                            <div class="font-atlas-mono tabular-nums text-xs poster-ink-muted mt-0.5" id="lb-my-rank-summary"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2.5 flex-wrap">
+                    <button type="button" id="lb-my-passport-open-btn"
+                        class="landing-primary-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer">
+                        <span class="material-icons-round text-sm" aria-hidden="true">menu_book</span>
+                        <span>Preview Digital Passport</span>
+                    </button>
+                    <button type="button" id="lb-my-copy-link-btn"
+                        class="earth-action-btn inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border whitespace-nowrap cursor-pointer">
+                        <span class="material-icons-round text-sm" aria-hidden="true">qr_code_2</span>
+                        <span id="lb-my-copy-link-label">Copy My Stats Link</span>
+                    </button>
+                    <button type="button" id="lb-remove-my-entry"
+                        class="px-3 py-2 rounded-xl text-xs font-semibold border border-rose-500/40 text-rose-400 hover:bg-rose-500/10 transition-colors whitespace-nowrap cursor-pointer">
+                        Remove my score
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Top 3 Podium (glass cards floating over spinning globe) -->
+        <section id="lb-podium-section" class="hidden grid grid-cols-1 md:grid-cols-3 gap-4" aria-label="Top three travelers">
+            <!-- Populated safely via DOM -->
+        </section>
+
+        <!-- Leaderboard Rankings Shell -->
+        <section class="leaderboard-score-shell rounded-2xl overflow-hidden">
+            <!-- Loading Skeleton -->
+            <div id="lb-loading" class="p-4 space-y-3" aria-live="polite">
+                <div class="h-11 rounded-xl lb-skeleton"></div>
+                <div class="h-11 rounded-xl lb-skeleton"></div>
+                <div class="h-11 rounded-xl lb-skeleton"></div>
+                <div class="h-11 rounded-xl lb-skeleton"></div>
+                <div class="h-11 rounded-xl lb-skeleton"></div>
+            </div>
+
+            <!-- Empty State -->
+            <div id="lb-empty" class="hidden py-16 px-6 text-center max-w-md mx-auto">
+                <span class="material-icons-round text-4xl poster-accent mb-3" aria-hidden="true">emoji_events</span>
+                <h2 class="font-poster text-xl font-bold poster-ink">No leaderboard entries yet</h2>
+                <p id="lb-empty-copy" class="poster-ink-muted text-sm mt-2 leading-relaxed">
+                    Be the first traveler on the board. Upload your Google Timeline file and opt in on the final recap screen to save your highest stats &amp; Digital Passport.
+                </p>
+                <a href="/"
+                    class="landing-primary-btn mt-5 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap">
+                    <span class="material-icons-round text-base" aria-hidden="true">upload_file</span>
+                    <span>Upload Your Timeline</span>
+                </a>
+            </div>
+
+            <!-- Data Table -->
+            <div id="lb-table-wrap" class="hidden overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-current/15 text-xs font-semibold poster-ink-muted">
+                            <th class="py-3.5 pl-5 pr-3 w-16">Rank</th>
+                            <th class="py-3.5 px-3">Traveler</th>
+                            <th class="py-3.5 px-3 hidden sm:table-cell">Flags</th>
+                            <th class="py-3.5 px-3 text-right">Distance</th>
+                            <th class="py-3.5 px-3 text-right">Countries</th>
+                            <th class="py-3.5 px-3 text-right">States</th>
+                            <th class="py-3.5 px-3 text-right hidden md:table-cell">Visits</th>
+                            <th class="py-3.5 px-3 text-right hidden lg:table-cell">Trips</th>
+                            <th class="py-3.5 px-3 text-right hidden xl:table-cell">CO₂ Saved</th>
+                            <th class="py-3.5 pl-2 pr-5 text-right">Passport</th>
+                        </tr>
+                    </thead>
+                    <tbody id="lb-table-body" class="divide-y divide-current/10 text-sm">
+                        <!-- Rows populated safely via DOM -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <!-- Pure Image-Only Digital Passport Preview Lightbox -->
+    <section id="lb-passport-modal" class="hidden fixed inset-0 z-[500] flex items-center justify-center p-4 sm:p-6"
+        style="background: rgba(4, 9, 18, 0.88); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);"
+        role="dialog" aria-modal="true" aria-label="Digital Passport passbook image preview">
+        <div class="relative flex flex-col items-center justify-center max-w-full max-h-full">
+            <img id="lb-passport-modal-img"
+                src=""
+                alt="Digital Passport Passbook"
+                class="max-h-[82vh] max-w-[92vw] w-auto h-auto object-contain rounded-2xl shadow-2xl select-none" />
+            <div class="fixed top-4 right-4 flex items-center gap-2 z-[510]">
+                <button type="button" id="lb-passport-modal-download"
+                    class="earth-action-btn inline-flex items-center justify-center w-10 h-10 rounded-full border cursor-pointer"
+                    aria-label="Save Digital Passport PNG" title="Save PNG">
+                    <span class="material-icons-round text-base" aria-hidden="true">download</span>
+                </button>
+                <button type="button" id="lb-passport-modal-close"
+                    class="earth-action-btn inline-flex items-center justify-center w-10 h-10 rounded-full border cursor-pointer"
+                    aria-label="Close passport preview" title="Close">
+                    <span class="material-icons-round text-base" aria-hidden="true">close</span>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <script src="geodata-cache.js?v=20261213g"></script>
+    <script src="components/country-flags.js?v=20261213g"></script>
+    <script src="components/map-poster-themes.js?v=20261213g"></script>
+    <script src="components/qr-canvas.js?v=20261213g"></script>
+    <script src="components/collection-share-cards.js?v=20261213h"></script>
+    <script type="module" src="components/firebase-auth-client.js?v=20261213g"></script>
+    <script src="components/leaderboard-page.js?v=20261213i"></script>
+</body>
+
+</html>

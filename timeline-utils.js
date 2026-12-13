@@ -1642,11 +1642,323 @@
         return light;
     }
 
+    const STATE_ABBR_MAP = {
+        // US States & DC
+        AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California',
+        CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware', FL: 'Florida', GA: 'Georgia',
+        HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa',
+        KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland',
+        MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri',
+        MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey',
+        NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio',
+        OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island', SC: 'South Carolina',
+        SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont',
+        VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming',
+        DC: 'District of Columbia',
+        // Canada
+        ON: 'Ontario', QC: 'Quebec', BC: 'British Columbia', AB: 'Alberta',
+        MB: 'Manitoba', SK: 'Saskatchewan', NS: 'Nova Scotia', NB: 'New Brunswick',
+        NL: 'Newfoundland & Labrador', PE: 'Prince Edward Island',
+        // Australia
+        NSW: 'New South Wales', VIC: 'Victoria', QLD: 'Queensland',
+        SA: 'South Australia', TAS: 'Tasmania', ACT: 'Australian Capital Territory', NT: 'Northern Territory',
+        // India common codes
+        KA: 'Karnataka', MH: 'Maharashtra', DL: 'Delhi', TN: 'Tamil Nadu',
+        KL: 'Kerala', WB: 'West Bengal', GJ: 'Gujarat', RJ: 'Rajasthan',
+        UP: 'Uttar Pradesh', TS: 'Telangana', AP: 'Andhra Pradesh', HP: 'Himachal Pradesh',
+        UK: 'Uttarakhand', PB: 'Punjab', HR: 'Haryana', MP: 'Madhya Pradesh',
+        // Brazil / Mexico / UK
+        SP: 'São Paulo', RJ: 'Rio de Janeiro', CDMX: 'Mexico City',
+        ENG: 'England', SCT: 'Scotland', WLS: 'Wales', NIR: 'Northern Ireland'
+    };
+
+    const COUNTRY_ALIAS_CANONICAL = {
+        'usa': 'United States',
+        'us': 'United States',
+        'u.s.': 'United States',
+        'u.s.a.': 'United States',
+        'united states of america': 'United States',
+        'uk': 'United Kingdom',
+        'great britain': 'United Kingdom',
+        'england': 'United Kingdom',
+        'scotland': 'United Kingdom',
+        'wales': 'United Kingdom',
+        'uae': 'United Arab Emirates',
+        'korea': 'South Korea',
+        'republic of korea': 'South Korea',
+        'czechia': 'Czech Republic',
+        'türkiye': 'Turkey',
+        'turkiye': 'Turkey',
+        'holland': 'Netherlands',
+        'the netherlands': 'Netherlands',
+        'viet nam': 'Vietnam'
+    };
+
+    function canonicalizeCountryName(raw) {
+        if (!raw) return null;
+        const trimmed = String(raw).trim();
+        if (!trimmed || trimmed.toLowerCase() === 'unknown') return null;
+        const lower = trimmed.toLowerCase();
+        return COUNTRY_ALIAS_CANONICAL[lower] || trimmed;
+    }
+
+    function expandStateName(rawState, countryName) {
+        if (!rawState) return null;
+        const clean = String(rawState)
+            .replace(/\b\d{4,6}(-\d{4})?\b/g, '')
+            .replace(/^\s*[-–,.\s]+|[-–,.\s]+\s*$/g, '')
+            .trim();
+        if (!clean || clean.length < 2 || /^\d+$/.test(clean)) return null;
+        const upper = clean.toUpperCase();
+        const countryLower = String(countryName || '').toLowerCase();
+        // Avoid expanding ambiguous 2-letter codes into wrong country's state
+        if (upper === 'WA' && countryLower.includes('australia')) return 'Western Australia';
+        if (upper === 'IN' && !countryLower.includes('united states')) return null;
+        if (upper === 'UK' && countryLower.includes('united kingdom')) return null;
+        if (upper === 'RJ' && countryLower.includes('india')) return 'Rajasthan';
+        if (upper === 'TN' && countryLower.includes('india')) return 'Tamil Nadu';
+        if (upper === 'AP' && countryLower.includes('india')) return 'Andhra Pradesh';
+        if (upper === 'LA' && countryLower.includes('united states')) return 'Louisiana';
+        if (STATE_ABBR_MAP[upper]) return STATE_ABBR_MAP[upper];
+        if (countryLower && clean.toLowerCase() === countryLower) return null;
+        return clean;
+    }
+
+    function extractStateAndCityForVisit(lat, lng, rawName, address, countryName) {
+        let state = null;
+        let city = null;
+
+        if (address && typeof address === 'string') {
+            const parts = address.split(',').map((s) => s.trim()).filter(Boolean);
+            const cleaned = [...parts];
+            const countryLower = countryName ? String(countryName).toLowerCase() : '';
+            if (cleaned.length > 1) {
+                const lastLower = cleaned[cleaned.length - 1].toLowerCase();
+                if (
+                    (countryLower && lastLower === countryLower) ||
+                    lastLower === 'usa' ||
+                    lastLower === 'us' ||
+                    lastLower === 'uk' ||
+                    lastLower === 'united states' ||
+                    lastLower === 'united states of america'
+                ) {
+                    cleaned.pop();
+                }
+            }
+            if (cleaned.length >= 2) {
+                state = expandStateName(cleaned[cleaned.length - 1], countryName);
+                const rawCity = cleaned[cleaned.length - 2].replace(/\b\d{4,6}\b/g, '').trim();
+                if (rawCity && rawCity.length >= 2 && !/^\d+$/.test(rawCity)) {
+                    city = rawCity;
+                }
+            } else if (cleaned.length === 1) {
+                state = expandStateName(cleaned[0], countryName);
+            }
+        }
+
+        if (!state || !city) {
+            const nearest = findNearestCityRegion(lat, lng, 160);
+            if (nearest) {
+                if (!state && nearest.state) {
+                    state = expandStateName(nearest.state, countryName || nearest.country) || nearest.state;
+                }
+                if (!city && nearest.city) {
+                    city = nearest.city;
+                }
+            }
+        }
+
+        if (!city && rawName && rawName !== 'Unknown Place' && (!countryName || rawName.toLowerCase() !== String(countryName).toLowerCase())) {
+            city = rawName;
+        }
+        if (!state && city) {
+            state = city;
+        }
+
+        return { state, city };
+    }
+
+    /**
+     * Extract structured visited countries and states/regions per country from timeline segments.
+     */
+    function extractCountriesAndStates(segments) {
+        if (!Array.isArray(segments) || !segments.length) {
+            return {
+                countries: [],
+                totalCountries: 0,
+                totalStates: 0
+            };
+        }
+
+        const countryMap = new Map();
+
+        const getOrInitCountry = (rawCountryName) => {
+            const name = canonicalizeCountryName(rawCountryName);
+            if (!name) return null;
+            const key = name.toLowerCase();
+            if (!countryMap.has(key)) {
+                countryMap.set(key, {
+                    name,
+                    visits: 0,
+                    yearsSet: new Set(),
+                    daysSet: new Set(),
+                    citiesSet: new Set(),
+                    statesMap: new Map(),
+                    latSum: 0,
+                    lngSum: 0,
+                    coordCount: 0,
+                    points: []
+                });
+            }
+            return countryMap.get(key);
+        };
+
+        const pushSamplePoint = (list, lat, lng, maxPts) => {
+            if (!Number.isFinite(lat) || !Number.isFinite(lng) || list.length >= maxPts) return;
+            for (let k = 0; k < list.length; k++) {
+                if (Math.abs(list[k][0] - lat) < 0.08 && Math.abs(list[k][1] - lng) < 0.08) {
+                    return;
+                }
+            }
+            list.push([Math.round(lat * 10000) / 10000, Math.round(lng * 10000) / 10000]);
+        };
+
+        for (let i = 0; i < segments.length; i++) {
+            const seg = segments[i];
+            if (!seg) continue;
+
+            const ts = seg.startTime ? new Date(seg.startTime) : null;
+            const year = ts && !Number.isNaN(ts.getTime()) ? ts.getFullYear() : null;
+            const dayKey = ts && !Number.isNaN(ts.getTime()) ? ts.toISOString().slice(0, 10) : null;
+
+            let lat = null;
+            let lng = null;
+            let rawName = null;
+            let address = null;
+
+            if (seg.visit && seg.visit.topCandidate) {
+                const cand = seg.visit.topCandidate;
+                const loc = cand.placeLocation;
+                if (loc && typeof loc.lat === 'number' && typeof loc.lng === 'number') {
+                    lat = loc.lat;
+                    lng = loc.lng;
+                } else if (loc && typeof loc.latLng === 'string') {
+                    const parsed = parseLatLngString(loc.latLng);
+                    if (parsed) {
+                        lat = parsed.lat;
+                        lng = parsed.lng;
+                    }
+                }
+                rawName = cand.name || (loc && loc.name) || null;
+                address = cand.address || (loc && loc.address) || null;
+            } else if (seg.activity && seg.activity.end) {
+                if (typeof seg.activity.end.lat === 'number' && typeof seg.activity.end.lng === 'number') {
+                    lat = seg.activity.end.lat;
+                    lng = seg.activity.end.lng;
+                } else if (typeof seg.activity.end.latLng === 'string') {
+                    const parsed = parseLatLngString(seg.activity.end.latLng);
+                    if (parsed) {
+                        lat = parsed.lat;
+                        lng = parsed.lng;
+                    }
+                }
+            }
+
+            let countryName = canonicalizeCountryName(seg.country);
+            if (!countryName && lat !== null && lng !== null) {
+                const nearest = findNearestCityRegion(lat, lng, 160);
+                if (nearest && nearest.country) {
+                    countryName = canonicalizeCountryName(nearest.country);
+                }
+            }
+            if (!countryName) continue;
+
+            const bucket = getOrInitCountry(countryName);
+            if (!bucket) continue;
+
+            if (seg.visit) bucket.visits += 1;
+            if (year) bucket.yearsSet.add(year);
+            if (dayKey) bucket.daysSet.add(dayKey);
+
+            if (lat !== null && lng !== null && Number.isFinite(lat) && Number.isFinite(lng)) {
+                bucket.latSum += lat;
+                bucket.lngSum += lng;
+                bucket.coordCount += 1;
+                pushSamplePoint(bucket.points, lat, lng, 36);
+
+                const { state, city } = extractStateAndCityForVisit(lat, lng, rawName, address, bucket.name);
+                if (city) bucket.citiesSet.add(city);
+                if (state) {
+                    const sKey = state.toLowerCase();
+                    if (!bucket.statesMap.has(sKey)) {
+                        bucket.statesMap.set(sKey, {
+                            name: state,
+                            visits: 0,
+                            citiesSet: new Set(),
+                            yearsSet: new Set(),
+                            latSum: 0,
+                            lngSum: 0,
+                            coordCount: 0,
+                            points: []
+                        });
+                    }
+                    const st = bucket.statesMap.get(sKey);
+                    st.visits += seg.visit ? 1 : 0;
+                    st.latSum += lat;
+                    st.lngSum += lng;
+                    st.coordCount += 1;
+                    pushSamplePoint(st.points, lat, lng, 12);
+                    if (city) st.citiesSet.add(city);
+                    if (year) st.yearsSet.add(year);
+                }
+            }
+        }
+
+        const countries = Array.from(countryMap.values()).map((c) => {
+            const years = Array.from(c.yearsSet).sort((a, b) => a - b);
+            const states = Array.from(c.statesMap.values())
+                .map((s) => ({
+                    name: s.name,
+                    visits: Math.max(1, s.visits),
+                    cities: Array.from(s.citiesSet).slice(0, 6),
+                    years: Array.from(s.yearsSet).sort((a, b) => a - b),
+                    lat: s.coordCount > 0 ? Math.round((s.latSum / s.coordCount) * 10000) / 10000 : null,
+                    lng: s.coordCount > 0 ? Math.round((s.lngSum / s.coordCount) * 10000) / 10000 : null,
+                    points: s.points
+                }))
+                .sort((a, b) => b.visits - a.visits || a.name.localeCompare(b.name));
+
+            return {
+                name: c.name,
+                visits: Math.max(1, c.visits),
+                days: Math.max(1, c.daysSet.size),
+                years,
+                firstYear: years[0] || null,
+                lastYear: years[years.length - 1] || null,
+                cities: Array.from(c.citiesSet).slice(0, 12),
+                states,
+                stateCount: states.length,
+                lat: c.coordCount > 0 ? Math.round((c.latSum / c.coordCount) * 10000) / 10000 : null,
+                lng: c.coordCount > 0 ? Math.round((c.lngSum / c.coordCount) * 10000) / 10000 : null,
+                points: c.points
+            };
+        }).sort((a, b) => b.visits - a.visits || b.stateCount - a.stateCount || a.name.localeCompare(b.name));
+
+        const totalStates = countries.reduce((sum, c) => sum + c.stateCount, 0);
+
+        return {
+            countries,
+            totalCountries: countries.length,
+            totalStates
+        };
+    }
+
     exports.processTimelineData = processTimelineData;
     exports.visitPassesProbabilityThreshold = visitPassesProbabilityThreshold;
     exports.calculateStats = calculateStats;
     exports.calculateAdvancedStats = calculateAdvancedStats;
     exports.extractTrips = extractTrips;
+    exports.extractCountriesAndStates = extractCountriesAndStates;
     exports.getTransportEmoji = getTransportEmoji;
     exports.stripHeavyPathsFromSegments = stripHeavyPathsFromSegments;
     exports.haversineKm = haversineKm;
@@ -1655,4 +1967,4 @@
     exports.getSegmentsFromData = getSegmentsFromData;
     exports.Logger = Logger;
 
-})(typeof exports === 'undefined' ? (this.timelineUtils = {}) : exports);
+})(typeof exports === 'undefined' ? ((typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : this)).timelineUtils = {}) : exports);

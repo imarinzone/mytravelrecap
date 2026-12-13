@@ -2,7 +2,7 @@
   <strong>mytravelrecap</strong>
 </p>
 <p align="center">
-  Your travel recap from Google Maps Timeline — 100% client-side, private, and open source.
+  Turn your Google Maps Timeline into an interactive 3D globe story, animated trip explorer, Instagram-ready Digital Passport, and optional Global Leaderboard.
 </p>
 
 <p align="center">
@@ -15,173 +15,207 @@
 
 ---
 
-A single-page static site that turns your **Google Takeout timeline** into a typography-first story: scroll-fade animations, vector infographics, and an interactive map — all running in your browser. No data is sent to any server.
+**mytravelrecap** turns your exported **Google Maps Timeline JSON** into a scroll-driven travel recap with a live 3D spinning globe, 17 synchronized cartographic themes, animated route playback, highlighted country & state footprint maps, an Instagram-ready **Digital Passport** passbook, and an optional **Global Leaderboard** storing only your highest aggregated stats.
+
+Raw timeline files and GPS coordinates are parsed **100% client-side** in a Web Worker and never uploaded.
 
 ## Table of contents
 
-- [Features](#-features)
-- [Quick start](#-quick-start)
-- [Usage](#-usage)
-- [Caching (local storage)](#caching-local-storage)
-- [Configuration](#configuration)
-- [Project structure](#-project-structure)
-- [Development](#-development)
-- [Deployment](#-deployment)
-- [Privacy & design](#-privacy--design)
-- [Tech stack](#-tech-stack)
-- [Contributing](#-contributing)
-- [License](#-license)
+- [Features](#features)
+- [Quick start](#quick-start)
+- [Usage](#usage)
+- [Global Leaderboard & Digital Passport](#global-leaderboard--digital-passport)
+- [Caching & local storage](#caching--local-storage)
+- [Configuration & environment variables](#configuration--environment-variables)
+- [Project structure](#project-structure)
+- [Development & testing](#development--testing)
+- [Deployment](#deployment)
+- [Privacy & security](#privacy--security)
+- [Tech stack](#tech-stack)
+- [Contributing](#contributing)
+- [License](#license)
 
 ---
 
 ## Features
 
-| | |
+| Feature | Details |
 |---|---|
-| **Typography-first layout** | Large, bold stats that tell your travel story as you scroll |
-| **Scroll animations** | Content fades in from background to foreground with `IntersectionObserver` |
-| **Vector infographics** | Subtle globe and journey-line illustrations |
-| **Travel stats** | Total distance, unique places, countries visited, check-ins |
-| **Time & records** | Moving vs stationary time, personal records |
-| **Environmental impact** | Estimated carbon footprint and tree offset |
-| **Interactive map** | Visualize timeline visits by uploading your JSON |
-| **Privacy-first** | 100% client-side; no server uploads |
+| **3D Spinning Globe & 17 Cartographic Themes** | Interactive D3 globe background synced live with 17 MapToPoster color palettes via the floating bottom dock |
+| **Typography-First Story Cards** | All-time and per-year stats: total distance, unique places, visits, moving vs. stationary time, transport modes, personal records, and CO₂ saved |
+| **Animated Trip Explorer** | Automatically detects multi-stop trips and animates routes with direction-aligned transport icons |
+| **Highlighted Countries & States Maps** | Dedicated shareable cards highlighting every visited country on Earth and zooming into individual countries to highlight visited states/regions with vector flags |
+| **Digital Passport Passbook (Instagram 4:5)** | Luxury `1080 × 1350` notched passbook with randomized geometric customs stamps (14 polygon, circular, scalloped, diamond, shield & ticket silhouettes), holographic Verified Traveler seal, barcode, ICAO MRZ strip, and scannable QR code |
+| **Optional Global Leaderboard (`/leaderboard`)** | Opt-in rankings by distance, countries, states, visits, trips, or CO₂ saved backed by Cloud SQL (PostgreSQL + Drizzle ORM) and Google Sign-In via Firebase Auth, with direct `?userId=<id>` spotlight links from passport QR codes |
+| **Interactive World Map & Demo Mode** | Explore clustered visits and heatmaps in full screen, or try the built-in sample dataset (`assets/demo-timeline.json`) without uploading a file |
+| **Client-Side Web Worker Parsing** | Large Google Timeline exports parse off the main thread (`timeline-worker.js`) so the UI stays responsive |
 
 ---
 
 ## Quick start
 
-The site is **100% static**: CSS is committed, so no build is required to run or deploy.
-
 ```bash
 git clone https://github.com/imarinzone/mytravelrecap.git
 cd mytravelrecap
-npx serve
+npm install
+npm run build
+npm run dev
 ```
 
-Open **http://localhost:3000** (or the port shown). No `npm install` or build step needed — open `index.html` with any static server (or even `file://` for basic use).
+Open **http://localhost:3000** in your browser. Click **Try Demo** to explore immediately, or upload your own Google Maps Timeline JSON.
 
 ---
 
 ## Usage
 
-### Visualizing your data
+### Exporting & uploading your Google Timeline
 
-1. **Export your timeline** (device-specific):
-   - **Android**: Settings → Location → Location Services → Timeline → **Export Timeline data** → choose Google Drive or local folder → Save. Wait for the export notification.
-   - **iOS**: Google Maps → profile picture → Settings → Personal Content → Location settings → **Export Timeline data** → Save to Files. The file is usually named `location-history.json`.
-2. Open the app in your browser.
-3. Click **Choose File** in “Upload Your Timeline Data” and select the exported file.
-4. The map and stats will update with your locations and metrics.
+1. **Export your timeline**:
+   - **Android**: Settings → Location → Location Services → Timeline → **Export Timeline data** → save locally or to Google Drive.
+   - **iOS**: Google Maps → Profile picture → Settings → Personal Content → Location settings → **Export Timeline data** → Save to Files (`location-history.json`).
+2. Open **mytravelrecap** in your browser and select your exported JSON file.
+3. Scroll through your all-time recap, switch individual years from the top floating bar, switch among 17 themes from the bottom dock, or open the interactive map and shareable cards.
 
-### Offline country lookup
+### Shareable cards & Digital Passport
 
-Country names are resolved offline using `data/countries.geojson` (point-in-polygon, no APIs). The file is committed; to update it, replace it with a [world countries GeoJSON](https://github.com/datasets/geo-countries) and save as `data/countries.geojson`.
+- Use the bottom navigation **Share** button to export 9:16 cards (recap posters, highlighted Countries World Map, focused Single-Country States Map, and animated World Map poster) or your **4:5 Instagram Digital Passport** (`1080 × 1350`).
+- Click **Preview Digital Passport** on the passport section, leaderboard score card, or leaderboard page to open the full-resolution image-only preview and save the PNG.
 
-### Caching (local storage)
+---
 
-- **IndexedDB** (non-PII): Country boundaries GeoJSON and world globe GeoJSON are cached in the browser so repeat visits skip re-downloading. Stored under the database `mytravelrecap_geodata`. If IndexedDB is unavailable (e.g. private browsing), the app falls back to fetching from the network.
-- **localStorage** (small prefs): Theme (light/dark), selected map year, and map style are stored so your choices persist across sessions. No timeline or location data is persisted.
+## Global Leaderboard & Digital Passport
 
-### Configuration
+- On the final recap screen, users who upload their own timeline can **optionally** sign in with Google (Firebase Auth) and submit their **highest all-time aggregated totals** (distance, countries, states, visits, unique places, trips, longest drive/walk, CO₂ saved, and country codes).
+- Subsequent submissions only update records when a stat is higher than your previous best, and you can remove your entry at any time from `/leaderboard`.
+- Every Digital Passport embeds a scannable **QR code** linking to `/leaderboard?userId=<id>` (or `?search=<name>` before opting in) so anyone scanning the passbook opens that traveler's exact stats spotlight and passport on the leaderboard.
 
-App behaviour is controlled by **`config.js`** (loaded before `script.js`). Edit it to change:
+---
+
+## Caching & local storage
+
+- **IndexedDB (`mytravelrecap_geodata`)**: Caches world country and Admin-1 state/province GeoJSON boundaries in the browser so repeat visits skip re-downloading map geometry.
+- **localStorage**: Persists lightweight UI preferences only (active MapToPoster theme ID and map style). Raw timeline segments and coordinates are never written to disk.
+
+---
+
+## Configuration & environment variables
+
+### Runtime environment (`.env.example`)
+
+| Variable | Required | Description |
+|---|---|---|
+| `SQL_HOST`, `SQL_USER`, `SQL_PASSWORD`, `SQL_DB_NAME` | For leaderboard | Cloud SQL (PostgreSQL) connection settings used by Drizzle ORM (`src/db/index.ts`) |
+| `GOOGLE_MAPS_API_KEY` / `VITE_GOOGLE_MAPS_API_KEY` | Optional | Enables Google Places enrichment in Favorite Spots via `/api/maps/config` |
+| `PORT` | Optional | Server port (defaults to `3000`) |
+
+### Client configuration (`config.js`)
 
 | Key | Default | Description |
-|-----|---------|-------------|
-| `MARKER_CLUSTER_THRESHOLD` | 500 | Use marker clustering above this many map locations |
-| `HEATMAP_THRESHOLD` | 500 | Use heatmap layer above this many locations (single canvas) |
-| `PROBABILITY_THRESHOLD` | 0 | Min visit probability (0–1) to include when parsing; visits below are excluded (e.g. `0.2` to drop low-confidence places) |
-| `MARKER_BATCH_SIZE` | 200 | Markers added per frame when batching (keeps UI responsive) |
-| `SHARE_IMAGE_WIDTH` / `SHARE_IMAGE_HEIGHT` | 1080 × 1920 | Share image dimensions (fixed layout) |
-| `DATA_DEMO_URL` | `data/demo.json` | URL for demo data (e.g. “Try demo”) |
-| `GEOJSON_COUNTRIES_URL` | `data/countries.geojson` | URL for country boundaries GeoJSON |
-| `GOOGLE_PLACES_API_KEY` | *(empty)* | Optional. Google Cloud API key with **Places API (New)** enabled. When set, the "Your Favorite Spots" section fetches and shows place address and photo. The "Open in Google Maps" link works without a key. Restrict the key to your domain and to Places API (New) only. |
-
-Edit `config.js` and refresh. For **production (e.g. Vercel)**, do not commit the key: set the environment variable **`GOOGLE_PLACES_API_KEY`** in your host’s dashboard (e.g. Vercel → Project → Settings → Environment Variables). The build script injects it into `config.js` at deploy time.
-
-### Error logging (production)
-
-The app uses a central logger (`timelineUtils.Logger` in `timeline-utils.js`) for info, warnings, and errors, and registers global handlers for uncaught errors and unhandled promise rejections so they are logged in the console. In production you can open the browser devtools console to inspect failures (e.g. script load errors, map/globe load failures, Places API or share errors). To send logs to an external service, you can replace or extend the Logger implementation in `timeline-utils.js` or hook into `window.onerror` / `unhandledrejection` in your own script.
+|---|---|---|
+| `MARKER_CLUSTER_THRESHOLD` | `500` | Switch to marker clustering above this many map locations |
+| `HEATMAP_THRESHOLD` | `500` | Switch to heatmap rendering above this many locations |
+| `PROBABILITY_THRESHOLD` | `0.8` | Minimum visit confidence (0–1) to include while parsing |
+| `MARKER_BATCH_SIZE` | `200` | Markers added per frame during batched rendering |
+| `SHARE_IMAGE_WIDTH` / `SHARE_IMAGE_HEIGHT` | `1080 × 1920` | Default story poster dimensions (Digital Passport exports at `1080 × 1350`) |
+| `DATA_DEMO_URL` | `assets/demo-timeline.json` | Demo timeline endpoint/file |
 
 ---
 
 ## Project structure
 
-```
+```text
 mytravelrecap/
-├── index.html           # Single-page app
-├── config.js            # App config (map thresholds, share image size, data URLs)
-├── script.js            # UI, map, and DOM logic
-├── timeline-utils.js    # Parsing, stats, geo helpers
-├── geodata-cache.js     # IndexedDB cache for GeoJSON (countries, world globe)
-├── tailwind.css         # Built Tailwind v4 CSS (committed; one-command: npm run build)
-├── src/tailwind.css     # Tailwind v4 source (@import "tailwindcss", @source, keyframes)
-├── vercel.json          # Headers (no build step)
-├── data/
-│   └── countries.geojson
+├── index.html                                 # Main travel recap experience
+├── leaderboard.html                           # Global Leaderboard page (/leaderboard)
+├── server.ts                                  # Express API (leaderboard, auth config, OSM proxy, static hosting)
+├── script.js                                  # Recap UI, maps, share modal, and animations
+├── timeline-utils.js                          # Timeline parsing, country/state extraction, trip detection & stats
+├── timeline-worker.js                         # Web Worker for off-thread JSON timeline parsing
+├── geodata-cache.js                           # IndexedDB cache for GeoJSON boundaries
+├── config.js                                  # Client thresholds and runtime defaults
+├── src/
+│   ├── tailwind.css                           # Tailwind CSS v4 source (@import "tailwindcss", @source)
+│   ├── db/
+│   │   ├── drizzle.config.ts                  # Drizzle Kit PostgreSQL configuration
+│   │   ├── index.ts                           # PostgreSQL pool & Drizzle client
+│   │   ├── schema.ts                          # Leaderboard table schema
+│   │   └── leaderboard.ts                     # Highest-stats upsert, ranking & userId queries
+│   ├── lib/
+│   │   └── firebase-admin.ts                  # Firebase Admin SDK ID token verifier
+│   └── middleware/
+│       └── auth.ts                            # requireAuth & optionalAuth Express middleware
 ├── components/
+│   ├── collection-share-cards.js              # Highlighted country/state map & 4:5 Digital Passport canvas renderer
+│   ├── country-flags.js                       # Offline vector country flags & metadata
+│   ├── firebase-auth-client.js                # Browser Firebase Google Sign-In & Bearer auth helper
+│   ├── globe.js                               # 3D D3 spinning globe component
+│   ├── leaderboard-page.js                    # /leaderboard UI, search, spotlight & passport modal controller
+│   ├── map-poster-themes.js                   # 17 MapToPoster cartographic color themes
+│   ├── qr-canvas.js                           # Pure client-side QR code encoder & canvas renderer
+│   ├── recap-collections-leaderboard.js       # Countries/States cards, passport lightbox & score card controller
+│   └── trip-explorer.js                       # Animated trip route explorer
+├── assets/
+│   └── demo-timeline.json                     # Built-in demo timeline dataset
+├── public/
+│   └── assets/aistudio/
+│       └── 1797185267744_087a4c48.png         # Holographic Verified Traveler seal for Digital Passport
+├── scripts/
+│   └── inject-env.js                          # Optional static-deploy env injection for config.js
 ├── tests/
-└── README.md
+│   ├── qr-canvas.test.js                      # QR encoder unit tests
+│   └── timeline-utils.test.js                 # Timeline parsing, trip & stats unit tests
+├── tailwind.css                               # Compiled Tailwind CSS v4 output (npm run build)
+├── firebase-applet-config.json                # Public Firebase web config for Auth
+└── package.json
 ```
 
 ---
 
-## Development
+## Development & testing
 
 ```bash
 npm install
-npm test                 # Jest tests for timeline-utils
-npm run build            # One command: rebuild tailwind.css (after editing src/tailwind.css or content)
-npm run watch:css        # Watch Tailwind while developing
+npm test                 # Run Jest test suites (timeline-utils & qr-canvas)
+npm run build            # Rebuild minified tailwind.css from src/tailwind.css
+npm run watch:css        # Watch Tailwind CSS v4 changes during development
+npm run dev              # Start Express TypeScript server on port 3000
 ```
-
-- **Tests**: Core logic lives in `timeline-utils.js`; tests are in `tests/`.
-- **Tailwind**: Tailwind v4 via `@tailwindcss/cli`. `tailwind.css` is committed. To regenerate after editing `src/tailwind.css`, run **`npm run build`** (one command), then commit. No build runs on deploy.
-- **Localhost**: Vercel Speed Insights is disabled on localhost to keep the console clean.
 
 ---
 
 ## Deployment
 
-Optimized for [Vercel](https://vercel.com):
-
-- **Build**: `npm run build` (injects env into `config.js`, then builds Tailwind → `tailwind.css`).
-- **Headers**: Custom `Permissions-Policy` in `vercel.json` (no `browsing-topics`).
-- **Output**: Static files from repo root.
-- **Google Places API (production)**: In Vercel → Project → **Settings** → **Environment Variables**, add `GOOGLE_PLACES_API_KEY` with your key (Production, and optionally Preview). The key is written into `config.js` during the build and is not committed to the repo.
-
-Push to your connected repo; set `GOOGLE_PLACES_API_KEY` in Vercel if you want Places features in production.
+- **Full-stack (Node.js / Cloud Run / Container)**: Run `npm run build` followed by `npm start` (`tsx server.ts` on `PORT=3000`). Set Cloud SQL credentials and optional `GOOGLE_MAPS_API_KEY` in environment variables.
+- **Static fallback (Vercel / Nginx)**: Static files can be served from the repo root with `npm run build`, though the Global Leaderboard API requires the Express server (`server.ts`).
 
 ---
 
-## Privacy & design
+## Privacy & security
 
-- **Client-only**: Your timeline file is parsed in the browser. Nothing is uploaded.
-- **Local storage**: Only non-PII is persisted: GeoJSON reference data (IndexedDB) and small preferences like theme and map year (localStorage). Your timeline, segments, and visited locations are never written to disk; they live in memory for the session only.
-- **Storytelling UI**: Large type, vertical scroll, fade-in sections, SVG backgrounds, and dark mode support.
+- **Timeline data stays local**: Your Google Timeline JSON is processed in your browser's Web Worker; raw coordinates, visit timestamps, and place histories are never uploaded.
+- **Opt-in aggregated leaderboard only**: Submitting to the Global Leaderboard is optional and requires Google Sign-In; only aggregate numeric totals and visited country ISO codes are stored in PostgreSQL, protected by Firebase ID token verification on every write/delete endpoint.
 
 ---
 
 ## Tech stack
 
 | Category | Tools |
-|----------|--------|
-| Markup & styling | HTML5, Tailwind CSS v4 (committed `tailwind.css`; one-command rebuild: `npm run build`) |
-| Logic | Vanilla JavaScript |
-| Maps | Leaflet.js, CartoDB tiles |
-| Animations | IntersectionObserver, CSS keyframes |
+|---|---|
+| Frontend | HTML5, Vanilla JavaScript (ES Modules + Web Worker), Tailwind CSS v4, HTML5 Canvas |
+| Maps & 3D Globe | D3.js (orthographic 3D globe), Leaflet.js, CartoDB tiles, OpenStreetMap Overpass proxy |
+| Backend & Database | Node.js, Express 5, TypeScript (`tsx`), Drizzle ORM, Cloud SQL (PostgreSQL) |
+| Authentication | Firebase Authentication (Google Sign-In) & Firebase Admin SDK |
 | Testing | Jest |
 
 ---
 
 ## Contributing
 
-Contributions are welcome.
+Contributions are welcome:
 
-1. Open an [issue](https://github.com/imarinzone/mytravelrecap/issues) for bugs or ideas.
-2. Fork the repo, create a branch, and open a [pull request](https://github.com/imarinzone/mytravelrecap/pulls).
-3. Run `npm test` before submitting.
+1. Open an [issue](https://github.com/imarinzone/mytravelrecap/issues) for bugs or feature ideas.
+2. Fork the repository, create a branch, and open a [pull request](https://github.com/imarinzone/mytravelrecap/pulls).
+3. Run `npm test` and `npm run build` before submitting.
 
 ---
 

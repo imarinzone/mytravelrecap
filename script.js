@@ -260,18 +260,31 @@ function setPlaceDetailsOptIn(value) {
 }
 
 // Lazy-load scripts to reduce initial bundle and improve FCP/LCP
+const loadedScriptPromises = new Map();
 function loadScript(src) {
-    if (document.querySelector(`script[src="${src}"]`)) return Promise.resolve();
-    return new Promise((resolve, reject) => {
-        const s = document.createElement('script');
-        s.src = src;
-        s.onload = () => resolve();
-        s.onerror = () => {
-            s.remove();
+    if (loadedScriptPromises.has(src)) return loadedScriptPromises.get(src);
+    const existing = document.querySelector(`script[src="${src}"]`);
+    if (existing && existing.dataset.loaded === 'true') return Promise.resolve();
+    const promise = new Promise((resolve, reject) => {
+        const s = existing || document.createElement('script');
+        const onDone = () => {
+            s.dataset.loaded = 'true';
+            resolve();
+        };
+        const onFail = () => {
+            loadedScriptPromises.delete(src);
+            if (!existing) s.remove();
             reject(new Error(`Failed to load script: ${src}`));
         };
-        document.head.appendChild(s);
+        s.addEventListener('load', onDone, { once: true });
+        s.addEventListener('error', onFail, { once: true });
+        if (!existing) {
+            s.src = src;
+            document.head.appendChild(s);
+        }
     });
+    loadedScriptPromises.set(src, promise);
+    return promise;
 }
 function loadScriptsInOrder(urls) {
     return urls.reduce((p, url) => p.then(() => loadScript(url)), Promise.resolve());
@@ -279,11 +292,22 @@ function loadScriptsInOrder(urls) {
 
 let d3GlobePromise = null;
 function ensureD3AndGlobeLoaded() {
+    if (typeof window.d3 !== 'undefined' && typeof window.Globe === 'function') {
+        return Promise.resolve();
+    }
     if (d3GlobePromise) return d3GlobePromise;
-    d3GlobePromise = loadScriptsInOrder([
-        'https://d3js.org/d3.v7.min.js',
-        'components/globe.js'
-    ]);
+    const loadD3 = () =>
+        typeof window.d3 !== 'undefined'
+            ? Promise.resolve()
+            : loadScript('https://d3js.org/d3.v7.min.js').catch(() =>
+                loadScript('https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js')
+            );
+    d3GlobePromise = loadD3()
+        .then(() => (typeof window.Globe === 'function' ? Promise.resolve() : loadScript('components/globe.js')))
+        .catch((err) => {
+            d3GlobePromise = null;
+            throw err;
+        });
     return d3GlobePromise;
 }
 
@@ -808,11 +832,18 @@ function switchGlobalTheme(theme) {
     applyGlobalTheme(theme);
 }
 
+let isUserUploadedData = false;
+
 // Handle file upload
 function handleFileUpload(event) {
     const file = event.target.files[0];
     if (!file) {
         return;
+    }
+
+    isUserUploadedData = true;
+    if (window.RecapCollections && typeof window.RecapCollections.setUserUploadedData === 'function') {
+        window.RecapCollections.setUserUploadedData(true);
     }
 
     const statusSpan = document.getElementById('upload-status');
@@ -874,7 +905,7 @@ function handleFileUpload(event) {
                 return;
             }
             try {
-                const worker = new Worker('timeline-worker.js');
+                const worker = new Worker('timeline-worker.js?v=20261213d');
                 worker.onmessage = function (event) {
                     const data = event.data || {};
                     if (data.type === 'progress') {
@@ -883,6 +914,10 @@ function handleFileUpload(event) {
                     }
                     if (data.error || data.type === 'error') {
                         worker.terminate();
+                        if (typeof data.error === 'string' && /is not a function|failed to load/i.test(data.error)) {
+                            runSyncFromFile();
+                            return;
+                        }
                         fail(new Error(data.error || 'Worker parse failed'));
                         return;
                     }
@@ -907,6 +942,11 @@ function handleFileUpload(event) {
 }
 
 function loadDemoData() {
+    isUserUploadedData = false;
+    if (window.RecapCollections && typeof window.RecapCollections.setUserUploadedData === 'function') {
+        window.RecapCollections.setUserUploadedData(false);
+    }
+
     const statusSpan = document.getElementById('upload-status');
     if (statusSpan) {
         statusSpan.textContent = 'Loading demo data...';
@@ -964,58 +1004,65 @@ function applyProcessedDataFromWorker(payload) {
     const visitedCountries = Array.isArray(initialStats.countries) ? initialStats.countries : [];
     hideBackgroundGlobe();
 
-    ensureD3AndGlobeLoaded().then(() => {
-        const globeContainer = document.getElementById('globe-container');
-        if (globeContainer) {
-            globeContainer.innerHTML = '';
-            window.visitedCountriesArray = visitedCountries;
-            globe = new Globe('globe-container', visitedCountries);
-            globeContainer.classList.remove('opacity-0');
-            globeContainer.classList.add('opacity-50');
-        }
-
-        initializeYearFilter(years);
-        if (years.length > 0) {
-            const sortedYears = [...years].sort((a, b) => a - b);
-            selectedYear = sortedYears[sortedYears.length - 1].toString();
-            localStorage.setItem('mapYear', selectedYear);
-            updateTimelineSelection();
-            setRecapHeaderTitle(`Your ${selectedYear} Recap`);
-            const headerDesc = document.getElementById('header-description');
-            if (headerDesc) headerDesc.classList.add('hidden');
-        }
-
-        document.body.classList.add('recap-loaded');
-        if (window.TripExplorer) {
-            window.TripExplorer.setGeoJSON(countryGeoJSONCache);
-            window.TripExplorer.setTrips(allTrips, selectedYear);
-        }
-        renderDashboard();
-
-        const uploadSection = document.getElementById('upload-section');
-        if (uploadSection) uploadSection.classList.add('hidden');
-        const howToCard = document.getElementById('how-to-timeline-card');
-        if (howToCard) howToCard.classList.add('hidden');
-        const shareButton = document.getElementById('taskbar-share');
-        if (shareButton) shareButton.classList.remove('hidden');
-        const restartButton = document.getElementById('restart-button');
-        if (restartButton) restartButton.classList.remove('hidden');
-
-        if (window.innerWidth < 768) {
-            window.scrollTo({ top: 0, behavior: 'auto' });
-            updateMobileSwipeIndicators();
-            if (typeof triggerGlobeRevealUpdate === 'function') {
-                requestAnimationFrame(() => triggerGlobeRevealUpdate());
+    ensureD3AndGlobeLoaded()
+        .then(() => {
+            const globeContainer = document.getElementById('globe-container');
+            if (globeContainer && typeof Globe === 'function') {
+                globeContainer.innerHTML = '';
+                window.visitedCountriesArray = visitedCountries;
+                globe = new Globe('globe-container', visitedCountries);
+                globeContainer.classList.remove('opacity-0');
+                globeContainer.classList.add('opacity-50');
             }
-        } else {
-            const dashboard = document.getElementById('dashboard-content');
-            if (dashboard && typeof dashboard.scrollIntoView === 'function') {
-                dashboard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        })
+        .catch((err) => {
+            timelineUtils.Logger.warn('Globe library unavailable, continuing without 3D globe:', err);
+        })
+        .finally(() => {
+            try {
+                initializeYearFilter(years);
+                if (years.length > 0) {
+                    const sortedYears = [...years].sort((a, b) => a - b);
+                    selectedYear = sortedYears[sortedYears.length - 1].toString();
+                    localStorage.setItem('mapYear', selectedYear);
+                    updateTimelineSelection();
+                    setRecapHeaderTitle(`Your ${selectedYear} Recap`);
+                    const headerDesc = document.getElementById('header-description');
+                    if (headerDesc) headerDesc.classList.add('hidden');
+                }
+
+                document.body.classList.add('recap-loaded');
+                if (window.TripExplorer) {
+                    window.TripExplorer.setGeoJSON(countryGeoJSONCache);
+                    window.TripExplorer.setTrips(allTrips, selectedYear);
+                }
+                renderDashboard();
+
+                const uploadSection = document.getElementById('upload-section');
+                if (uploadSection) uploadSection.classList.add('hidden');
+                const howToCard = document.getElementById('how-to-timeline-card');
+                if (howToCard) howToCard.classList.add('hidden');
+                const shareButton = document.getElementById('taskbar-share');
+                if (shareButton) shareButton.classList.remove('hidden');
+                const restartButton = document.getElementById('restart-button');
+                if (restartButton) restartButton.classList.remove('hidden');
+
+                if (window.innerWidth < 768) {
+                    window.scrollTo({ top: 0, behavior: 'auto' });
+                    updateMobileSwipeIndicators();
+                    if (typeof triggerGlobeRevealUpdate === 'function') {
+                        requestAnimationFrame(() => triggerGlobeRevealUpdate());
+                    }
+                } else {
+                    const dashboard = document.getElementById('dashboard-content');
+                    if (dashboard && typeof dashboard.scrollIntoView === 'function') {
+                        dashboard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                }
+            } catch (renderErr) {
+                timelineUtils.Logger.error('Error rendering dashboard:', renderErr);
             }
-        }
-    }).catch(() => {
-        timelineUtils.Logger.error('Globe library failed to load');
-    });
+        });
 }
 
 // Process Google Timeline JSON & Update UI (main-thread fallback when Worker unavailable)
@@ -1042,59 +1089,66 @@ function processAndRenderData(json) {
 
     hideBackgroundGlobe();
 
-    ensureD3AndGlobeLoaded().then(() => {
-        const globeContainer = document.getElementById('globe-container');
-        if (globeContainer) {
-            globeContainer.innerHTML = '';
-            const visitedCountries = Array.from(initialStats.countries);
-            window.visitedCountriesArray = visitedCountries;
-            globe = new Globe('globe-container', visitedCountries);
-            globeContainer.classList.remove('opacity-0');
-            globeContainer.classList.add('opacity-50');
-        }
-
-        initializeYearFilter(years);
-        if (years.length > 0) {
-            const sortedYears = [...years].sort((a, b) => a - b);
-            selectedYear = sortedYears[sortedYears.length - 1].toString();
-            localStorage.setItem('mapYear', selectedYear);
-            updateTimelineSelection();
-            setRecapHeaderTitle(`Your ${selectedYear} Recap`);
-            const headerDesc = document.getElementById('header-description');
-            if (headerDesc) headerDesc.classList.add('hidden');
-        }
-
-        document.body.classList.add('recap-loaded');
-        if (window.TripExplorer) {
-            window.TripExplorer.setGeoJSON(countryGeoJSONCache);
-            window.TripExplorer.setTrips(allTrips, selectedYear);
-        }
-        renderDashboard();
-
-        const uploadSection = document.getElementById('upload-section');
-        if (uploadSection) uploadSection.classList.add('hidden');
-        const howToCard = document.getElementById('how-to-timeline-card');
-        if (howToCard) howToCard.classList.add('hidden');
-        const shareButton = document.getElementById('taskbar-share');
-        if (shareButton) shareButton.classList.remove('hidden');
-        const restartButton = document.getElementById('restart-button');
-        if (restartButton) restartButton.classList.remove('hidden');
-
-        if (window.innerWidth < 768) {
-            window.scrollTo({ top: 0, behavior: 'auto' });
-            updateMobileSwipeIndicators();
-            if (typeof triggerGlobeRevealUpdate === 'function') {
-                requestAnimationFrame(() => triggerGlobeRevealUpdate());
+    ensureD3AndGlobeLoaded()
+        .then(() => {
+            const globeContainer = document.getElementById('globe-container');
+            if (globeContainer && typeof Globe === 'function') {
+                globeContainer.innerHTML = '';
+                const visitedCountries = Array.from(initialStats.countries);
+                window.visitedCountriesArray = visitedCountries;
+                globe = new Globe('globe-container', visitedCountries);
+                globeContainer.classList.remove('opacity-0');
+                globeContainer.classList.add('opacity-50');
             }
-        } else {
-            const dashboard = document.getElementById('dashboard-content');
-            if (dashboard && typeof dashboard.scrollIntoView === 'function') {
-                dashboard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        })
+        .catch((err) => {
+            timelineUtils.Logger.warn('Globe library unavailable, continuing without 3D globe:', err);
+        })
+        .finally(() => {
+            try {
+                initializeYearFilter(years);
+                if (years.length > 0) {
+                    const sortedYears = [...years].sort((a, b) => a - b);
+                    selectedYear = sortedYears[sortedYears.length - 1].toString();
+                    localStorage.setItem('mapYear', selectedYear);
+                    updateTimelineSelection();
+                    setRecapHeaderTitle(`Your ${selectedYear} Recap`);
+                    const headerDesc = document.getElementById('header-description');
+                    if (headerDesc) headerDesc.classList.add('hidden');
+                }
+
+                document.body.classList.add('recap-loaded');
+                if (window.TripExplorer) {
+                    window.TripExplorer.setGeoJSON(countryGeoJSONCache);
+                    window.TripExplorer.setTrips(allTrips, selectedYear);
+                }
+                renderDashboard();
+
+                const uploadSection = document.getElementById('upload-section');
+                if (uploadSection) uploadSection.classList.add('hidden');
+                const howToCard = document.getElementById('how-to-timeline-card');
+                if (howToCard) howToCard.classList.add('hidden');
+                const shareButton = document.getElementById('taskbar-share');
+                if (shareButton) shareButton.classList.remove('hidden');
+                const restartButton = document.getElementById('restart-button');
+                if (restartButton) restartButton.classList.remove('hidden');
+
+                if (window.innerWidth < 768) {
+                    window.scrollTo({ top: 0, behavior: 'auto' });
+                    updateMobileSwipeIndicators();
+                    if (typeof triggerGlobeRevealUpdate === 'function') {
+                        requestAnimationFrame(() => triggerGlobeRevealUpdate());
+                    }
+                } else {
+                    const dashboard = document.getElementById('dashboard-content');
+                    if (dashboard && typeof dashboard.scrollIntoView === 'function') {
+                        dashboard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                }
+            } catch (renderErr) {
+                timelineUtils.Logger.error('Error rendering dashboard:', renderErr);
             }
-        }
-    }).catch(() => {
-        timelineUtils.Logger.error('Globe library failed to load');
-    });
+        });
 }
 
 // Main render function that updates all sections based on selectedYear
@@ -1197,6 +1251,20 @@ function renderDashboard() {
         // Refresh MapToPoster live world map & poster studio
         if (typeof refreshMapPosterStudio === 'function') {
             requestAnimationFrame(() => refreshMapPosterStudio());
+        }
+
+        // Refresh Countries, States per Country, Digital Passport & Optional Leaderboard Score Card
+        if (window.RecapCollections && typeof window.RecapCollections.update === 'function') {
+            window.RecapCollections.update({
+                allSegments,
+                yearSegments: statsSegments,
+                selectedYear,
+                allTimeStats: cachedAllTimeStats,
+                allTimeAdvancedStats: cachedAllTimeAdvancedStats,
+                allTrips,
+                years: mapYears,
+                isUserUploadedData
+            });
         }
     }
 }
@@ -2528,8 +2596,11 @@ const STORY_SHARE_CARDS = {
     records:    { id: 'records',    sectionId: 'story-records',            label: 'Personal Records',   kicker: 'Endurance Milestones' },
     eco:        { id: 'eco',        sectionId: 'story-eco',                label: 'Eco Impact',         kicker: 'Active Travel Impact' },
     summary:    { id: 'summary',    sectionId: 'travel-summary-card',      label: 'Around the Earth',   kicker: 'Orbital Summary' },
-    lifetime:   { id: 'lifetime',   sectionId: 'all-time-foreground-text', label: 'Lifetime Archive',   kicker: 'All-Time Record', forceOverall: true },
-    trips:      { id: 'trips',      sectionId: 'story-trips',              label: 'Trips',              kicker: 'Trips Through the Years' }
+    lifetime:         { id: 'lifetime',         sectionId: 'all-time-foreground-text', label: 'Lifetime Archive',   kicker: 'All-Time Record', forceOverall: true },
+    trips:            { id: 'trips',            sectionId: 'story-trips',              label: 'Trips',              kicker: 'Trips Through the Years' },
+    countries_card:   { id: 'countries_card',   sectionId: 'story-countries-card',     label: 'Countries Visited',  kicker: 'Flag Collection', isCollectionCard: true },
+    states_card:      { id: 'states_card',      sectionId: 'story-states-card',        label: 'States & Regions',   kicker: 'Country Footprint', isCollectionCard: true },
+    digital_passport: { id: 'digital_passport', sectionId: 'story-passport-card',      label: 'Digital Passport',   kicker: 'Official Visa Stamps', forceOverall: true, isCollectionCard: true }
 };
 
 const SHARE_VERSIONS = [
@@ -2542,6 +2613,10 @@ const TRIP_SHARE_VERSIONS = [
     { id: 'trip_replay', label: 'Trip Replay', caption: 'Animated route replay', isAnimatedReplay: true }
 ];
 
+const COLLECTION_SHARE_VERSIONS = [
+    { id: 'collection_card', label: 'Collectible Card', caption: '' }
+];
+
 const LEGACY_TEMPLATE_TO_STORY_CARD = {
     overview: 'summary',
     map_poster: 'lifetime',
@@ -2550,7 +2625,10 @@ const LEGACY_TEMPLATE_TO_STORY_CARD = {
     transport: 'transport',
     records: 'records',
     eco: 'eco',
-    trips: 'trips'
+    trips: 'trips',
+    countries_card: 'countries_card',
+    states_card: 'states_card',
+    digital_passport: 'digital_passport'
 };
 
 let sharePreviewState = {
@@ -2559,6 +2637,7 @@ let sharePreviewState = {
     activeSectionEl: null,
     selectedVersionId: 'live_card',
     selectedTripId: null, // null = All Trips summary, or a specific trip.id
+    selectedCountryKey: null, // ISO2 or country name for states_card
     openedFromWorldMap: false,
     replayRafId: null,
     cards: {},
@@ -2577,6 +2656,8 @@ function getSelectedShareTrip() {
 }
 
 function getActiveShareVersions() {
+    const spec = STORY_SHARE_CARDS[sharePreviewState.activeCardId];
+    if (spec && spec.isCollectionCard) return COLLECTION_SHARE_VERSIONS;
     return getSelectedShareTrip() ? TRIP_SHARE_VERSIONS : SHARE_VERSIONS;
 }
 
@@ -2590,6 +2671,49 @@ function stopShareTripReplayLoop() {
 function renderShareTripSelector() {
     const container = document.getElementById('share-trip-selector');
     if (!container) return;
+
+    // Country selector strip for the per-country States & Regions shareable card
+    if (sharePreviewState.activeCardId === 'states_card' && window.RecapCollections) {
+        const countries = window.RecapCollections.getCountriesForMode(sharePreviewState.mode);
+        if (!countries || !countries.length) {
+            container.classList.add('hidden');
+            container.innerHTML = '';
+            return;
+        }
+        const currentKey = sharePreviewState.selectedCountryKey
+            || window.RecapCollections.getSelectedStateCountryKey()
+            || (countries[0].code || countries[0].name);
+        sharePreviewState.selectedCountryKey = currentKey;
+
+        container.classList.remove('hidden');
+        container.innerHTML = '';
+
+        countries.forEach((country) => {
+            const key = country.code || country.name;
+            const isActive = key === currentKey;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `share-trip-chip${isActive ? ' is-active' : ''}`;
+            btn.setAttribute('role', 'tab');
+            btn.setAttribute('aria-selected', String(isActive));
+            btn.textContent = `${country.flag || '🌍'} ${country.name} (${country.stateCount})`;
+            btn.title = `${country.name} — ${country.stateCount} states/regions`;
+            btn.addEventListener('click', () => {
+                if (sharePreviewState.selectedCountryKey === key) return;
+                sharePreviewState.selectedCountryKey = key;
+                window.RecapCollections.setSelectedStateCountryKey(key);
+                renderShareTripSelector();
+                generateSharePreview(sharePreviewState.mode, { softUpdate: false });
+            });
+            container.appendChild(btn);
+        });
+
+        const activeBtn = container.querySelector('.share-trip-chip.is-active');
+        if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+            activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        }
+        return;
+    }
 
     const trips = (window.TripExplorer && typeof window.TripExplorer.getTripsForYear === 'function')
         ? window.TripExplorer.getTripsForYear(sharePreviewState.mode === 'year' ? selectedYear : null)
@@ -2903,9 +3027,14 @@ function openShareDialog(preselectedCardOrTemplate, forceMode, initialVersionId,
     sharePreviewState.activeCardId = spec.id;
     sharePreviewState.activeSectionEl = sectionEl;
     sharePreviewState.selectedTripId = spec.id === 'trips' ? resolvedTripId : null;
+    sharePreviewState.selectedCountryKey = spec.id === 'states_card' && window.RecapCollections
+        ? window.RecapCollections.getSelectedStateCountryKey()
+        : null;
     sharePreviewState.openedFromWorldMap = openedFromWorldMap;
 
-    if (spec.id === 'trips' && sharePreviewState.selectedTripId) {
+    if (spec.isCollectionCard) {
+        sharePreviewState.selectedVersionId = 'collection_card';
+    } else if (spec.id === 'trips' && sharePreviewState.selectedTripId) {
         sharePreviewState.selectedVersionId = 'trip_replay';
     } else {
         sharePreviewState.selectedVersionId = initialVersionId === 'poster_view' || preselectedCardOrTemplate === 'map_poster'
@@ -2925,87 +3054,6 @@ function openShareDialog(preselectedCardOrTemplate, forceMode, initialVersionId,
     setMobileModalOpen(true);
 
     generateSharePreview(initialMode, { softUpdate: false });
-}
-
-// Preloaded painted editorial artwork cache for 9:16 shareable posters
-const SHARE_POSTER_ARTWORK_URLS = {
-    distance: 'assets/posters/distance.jpg',
-    places: 'assets/posters/places.jpg',
-    visits: 'assets/posters/visits.jpg',
-    time: 'assets/posters/time.jpg',
-    transport: 'assets/posters/transport.jpg',
-    'top-places': 'assets/posters/top-places.jpg',
-    records: 'assets/posters/records.jpg',
-    eco: 'assets/posters/eco.jpg'
-};
-const sharePosterArtworkCache = {};
-let sharePosterArtworkPromise = null;
-
-function ensureSharePosterArtworksLoaded() {
-    if (sharePosterArtworkPromise) return sharePosterArtworkPromise;
-    if (typeof Image === 'undefined') {
-        sharePosterArtworkPromise = Promise.resolve(sharePosterArtworkCache);
-        return sharePosterArtworkPromise;
-    }
-
-    const entries = Object.entries(SHARE_POSTER_ARTWORK_URLS);
-    sharePosterArtworkPromise = Promise.all(
-        entries.map(([key, src]) => new Promise((resolve) => {
-            if (sharePosterArtworkCache[key]) {
-                resolve();
-                return;
-            }
-            const img = new Image();
-            img.decoding = 'async';
-            img.onload = () => {
-                sharePosterArtworkCache[key] = img;
-                resolve();
-            };
-            img.onerror = () => {
-                resolve();
-            };
-            img.src = src;
-        }))
-    ).then(() => sharePosterArtworkCache);
-
-    return sharePosterArtworkPromise;
-}
-
-function drawSharePosterArtworkBg(ctx, w, h, artworkKey, alpha = 0.44) {
-    const img = sharePosterArtworkCache[artworkKey];
-    if (!img || !img.width || !img.height) return;
-
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    const imgAspect = img.width / img.height;
-    const canvasAspect = w / h;
-    let drawW = w;
-    let drawH = h;
-    let offsetX = 0;
-    let offsetY = 0;
-
-    if (imgAspect > canvasAspect) {
-        drawH = h;
-        drawW = img.width * (h / img.height);
-        offsetX = (w - drawW) / 2;
-    } else {
-        drawW = w;
-        drawH = img.height * (w / img.width);
-        offsetY = (h - drawH) / 2;
-    }
-
-    ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
-
-    // Atmospheric vignette scrim so bold typography pops with razor clarity
-    ctx.globalAlpha = 1;
-    const scrim = ctx.createLinearGradient(0, 0, 0, h);
-    scrim.addColorStop(0, 'rgba(4, 11, 20, 0.72)');
-    scrim.addColorStop(0.38, 'rgba(4, 11, 20, 0.28)');
-    scrim.addColorStop(0.72, 'rgba(4, 11, 20, 0.42)');
-    scrim.addColorStop(1, 'rgba(4, 11, 20, 0.82)');
-    ctx.fillStyle = scrim;
-    ctx.fillRect(0, 0, w, h);
-    ctx.restore();
 }
 
 function drawCanvasFluidRibbons(ctx, w, h, colors, seed = 1) {
@@ -4649,6 +4697,61 @@ async function generateSharePreview(mode, options = {}) {
         }
 
         const selectedTrip = getSelectedShareTrip();
+
+        // Dedicated Collectible Cards: Countries Visited, States per Country, and Digital Passport
+        if (spec.isCollectionCard && window.RecapCollections) {
+            const theme = getSharePosterThemePalette().theme;
+            const rendered = await window.RecapCollections.renderCollectionShareBlob(
+                spec.id,
+                effectiveMode,
+                sharePreviewState.selectedCountryKey,
+                theme
+            );
+            if (reqId !== sharePreviewState.requestId) return;
+
+            clearSharePreviewBlob();
+            if (carouselEl) {
+                carouselEl.innerHTML = '';
+                carouselEl.classList.remove('is-updating');
+                carouselEl.classList.remove('is-revealed');
+                void carouselEl.offsetWidth;
+                carouselEl.classList.add('is-revealed');
+            }
+
+            const url = URL.createObjectURL(rendered.blob);
+            sharePreviewState.cards.collection_card = {
+                blob: rendered.blob,
+                url,
+                filename: rendered.filename
+            };
+
+            if (carouselEl) {
+                const slide = document.createElement('button');
+                slide.type = 'button';
+                slide.className = 'share-slide';
+                slide.dataset.versionId = 'collection_card';
+                slide.setAttribute('aria-label', `Select ${spec.label}`);
+
+                const frame = document.createElement('div');
+                frame.className = spec.id === 'digital_passport'
+                    ? 'share-slide-frame is-instagram-post'
+                    : 'share-slide-frame';
+
+                const img = document.createElement('img');
+                img.src = url;
+                img.alt = `${spec.label} shareable card`;
+                img.className = 'share-slide-img';
+                frame.appendChild(img);
+
+                slide.appendChild(frame);
+                slide.addEventListener('click', () => syncSelectedShareVersion('collection_card', true));
+                carouselEl.appendChild(slide);
+            }
+
+            setSharePreviewUiState('ready');
+            syncSelectedShareVersion('collection_card', !softUpdate);
+            return;
+        }
 
         // Dedicated Single-Trip Share Preview: shows ONLY the user's selected trip (Live Animated Trip Replay + Static Card + Framed Poster)
         if (spec.id === 'trips' && selectedTrip && window.TripExplorer) {
@@ -7075,6 +7178,9 @@ function setActiveMapPosterTheme(themeId, options = {}) {
         if (window.TripExplorer) {
             window.TripExplorer.refreshTheme();
         }
+        if (window.RecapCollections && typeof window.RecapCollections.refreshTheme === 'function') {
+            window.RecapCollections.refreshTheme();
+        }
         // If share overlay is open, smoothly cross-fade both versions in the new theme
         const dialog = document.getElementById('share-dialog');
         if (dialog && !dialog.classList.contains('hidden')) {
@@ -7082,6 +7188,15 @@ function setActiveMapPosterTheme(themeId, options = {}) {
         }
     }
 }
+
+window.focusMainGlobeOn = function focusMainGlobeOn(lng, lat, label = '') {
+    if (!Number.isFinite(lng) || !Number.isFinite(lat)) return;
+    if (globe && typeof globe.focusOn === 'function') {
+        globe.focusOn(lng, lat, label);
+    } else if (bgGlobe && typeof bgGlobe.focusOn === 'function') {
+        bgGlobe.focusOn(lng, lat, label);
+    }
+};
 
 async function renderWorldAtlasMap() {
     const canvas = document.getElementById('world-atlas-canvas');

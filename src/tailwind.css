@@ -3,6 +3,7 @@
 
 /* Content to scan for class names */
 @source "../index.html";
+@source "../leaderboard.html";
 @source "../script.js";
 @source "../components/**/*.{js,ts,tsx}";
 
@@ -1529,6 +1530,19 @@ p {
   -webkit-user-drag: none;
 }
 
+.share-slide-frame.is-instagram-post {
+  aspect-ratio: 4 / 5;
+  max-height: clamp(360px, 64dvh, 560px);
+  width: auto;
+  max-width: min(410px, 88vw);
+  margin-inline: auto;
+  background: #F6F2E9;
+}
+
+.share-slide-frame.is-instagram-post .share-slide-img {
+  object-fit: contain;
+}
+
 .share-template-tabs {
   display: flex;
   align-items: center;
@@ -1588,12 +1602,13 @@ p {
   }
 
   body #year-timeline-bar .taskbar-shell {
-    padding: 0;
+    padding: 0 10px;
     touch-action: pan-x;
   }
 
   body #year-timeline-bar .taskbar {
-    padding: 5px 10px;
+    padding: 5px 8px;
+    max-width: calc(100vw - 20px);
     background: rgba(7, 13, 20, 0.58);
     border-color: rgba(248, 250, 252, 0.16);
   }
@@ -2425,6 +2440,59 @@ p {
     min-height: 100dvh;
     padding: calc(64px + env(safe-area-inset-top, 0px)) 1rem calc(92px + env(safe-area-inset-bottom, 0px)) !important;
   }
+}
+
+/* ===== COLLECTIBLE SHAREABLE CARDS & OPTIONAL LEADERBOARD SCORE CARD ===== */
+.collection-flag-tile,
+.collection-state-row {
+  background: var(--poster-surface-glass);
+  border: 1px solid var(--poster-hairline);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.collection-country-tab {
+  background: var(--poster-surface-elevated);
+  color: var(--poster-ink-muted);
+  border: 1px solid var(--poster-hairline);
+}
+
+.collection-country-tab:hover {
+  color: var(--poster-ink);
+  border-color: var(--poster-accent);
+}
+
+.collection-country-tab.is-active {
+  background: var(--poster-accent);
+  color: var(--poster-accent-contrast);
+  border-color: var(--poster-accent);
+}
+
+.passport-spread-shell,
+.leaderboard-score-shell {
+  background: var(--poster-surface-glass);
+  border: 1px solid var(--poster-hairline);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.passport-stamp-cell {
+  background: var(--poster-surface-elevated);
+  border: 1.5px dashed var(--poster-hairline);
+}
+
+.lb-card-input {
+  background: var(--poster-surface-elevated);
+  color: var(--poster-ink);
+  border: 1px solid var(--poster-hairline);
+}
+
+.lb-card-input::placeholder {
+  color: var(--poster-ink-muted);
+}
+
+.lb-card-input:focus {
+  border-color: var(--poster-accent);
 }
 
 /* ===== REDUCED MOTION SUPPORT ===== */

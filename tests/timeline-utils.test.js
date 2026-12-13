@@ -453,4 +453,88 @@ describe('Timeline Utilities', () => {
         });
     });
 
+    describe('extractCountriesAndStates', () => {
+        test('should group visited countries and expand states per country from addresses and coordinates', () => {
+            const segments = [
+                {
+                    startTime: '2024-03-01T10:00:00Z',
+                    country: 'India',
+                    visit: {
+                        topCandidate: {
+                            name: 'Bengaluru Tech Park',
+                            address: 'Bengaluru, Karnataka 560001, India',
+                            placeLocation: { lat: 12.9716, lng: 77.5946 }
+                        }
+                    }
+                },
+                {
+                    startTime: '2024-04-12T10:00:00Z',
+                    country: 'India',
+                    visit: {
+                        topCandidate: {
+                            name: 'Marine Drive',
+                            address: 'Mumbai, MH, India',
+                            placeLocation: { lat: 19.076, lng: 72.8777 }
+                        }
+                    }
+                },
+                {
+                    startTime: '2025-02-10T10:00:00Z',
+                    country: 'USA',
+                    visit: {
+                        topCandidate: {
+                            name: 'Ferry Building',
+                            address: 'San Francisco, CA 94111, USA',
+                            placeLocation: { lat: 37.7749, lng: -122.4194 }
+                        }
+                    }
+                },
+                {
+                    startTime: '2025-05-01T10:00:00Z',
+                    country: 'Japan',
+                    visit: {
+                        topCandidate: {
+                            name: 'Shibuya',
+                            placeLocation: { lat: 35.6762, lng: 139.6503 }
+                        }
+                    }
+                }
+            ];
+
+            const result = timelineUtils.extractCountriesAndStates(segments);
+            expect(result.totalCountries).toBe(3);
+            expect(result.totalStates).toBe(4);
+            const india = result.countries.find((c) => c.name === 'India');
+            expect(india).toBeDefined();
+            expect(india.states.map((s) => s.name)).toEqual(expect.arrayContaining(['Karnataka', 'Maharashtra']));
+            const us = result.countries.find((c) => c.name === 'United States');
+            expect(us).toBeDefined();
+            expect(us.states[0].name).toBe('California');
+        });
+
+        test('should parse Android degree strings and iOS geo strings in extractCountriesAndStates', () => {
+            const segments = [
+                {
+                    startTime: '2025-04-01T10:00:00Z',
+                    visit: {
+                        topCandidate: {
+                            placeLocation: { latLng: '35.6762°, 139.6503°', name: 'Tokyo' }
+                        }
+                    }
+                },
+                {
+                    startTime: '2025-05-01T10:00:00Z',
+                    visit: {
+                        topCandidate: {
+                            placeLocation: { latLng: 'geo:12.9716,77.5946', name: 'Bengaluru' }
+                        }
+                    }
+                }
+            ];
+            const result = timelineUtils.extractCountriesAndStates(segments);
+            expect(result.totalCountries).toBe(2);
+            expect(result.countries.map((c) => c.name)).toEqual(expect.arrayContaining(['Japan', 'India']));
+        });
+    });
+
 });
