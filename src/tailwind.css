@@ -2489,6 +2489,38 @@ p {
   min-height: 40px;
 }
 
+.collection-globe-stage {
+  width: 100%;
+  height: clamp(240px, 38vh, 380px);
+  flex-shrink: 0;
+}
+
+.collection-globe-stage-compact {
+  height: clamp(220px, 34vh, 340px);
+}
+
+@media (max-width: 767px) {
+  .collection-globe-stage {
+    height: clamp(220px, 36dvh, 290px);
+  }
+
+  .collection-globe-stage-compact {
+    height: clamp(195px, 31dvh, 255px);
+  }
+}
+
+.collection-flag-token,
+.collection-state-token {
+  border-bottom: 1.5px solid transparent;
+}
+
+.collection-flag-token.is-active,
+.collection-state-token.is-active {
+  opacity: 1;
+  color: var(--poster-accent);
+  border-bottom-color: var(--poster-accent);
+}
+
 .collection-country-tab:hover {
   color: var(--poster-ink);
 }

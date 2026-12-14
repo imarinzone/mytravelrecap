@@ -303,7 +303,7 @@ function ensureD3AndGlobeLoaded() {
                 loadScript('https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js')
             );
     d3GlobePromise = loadD3()
-        .then(() => (typeof window.Globe === 'function' ? Promise.resolve() : loadScript('components/globe.js')))
+        .then(() => (typeof window.Globe === 'function' ? Promise.resolve() : loadScript('components/globe.js?v=20261214d')))
         .catch((err) => {
             d3GlobePromise = null;
             throw err;
@@ -6249,13 +6249,14 @@ function updateScrollDrivenPosterTransforms() {
     fluidScrollVelocity = Math.max(-45, Math.min(45, (fluidScrollVelocity * 0.78) + (delta * 0.42)));
 
     let closestMode = null;
+    let closestSectionId = '';
     let closestDist = Infinity;
 
     fluidPosterEntries.forEach((entry) => {
         const { card, img, kineticEls, mapMode } = entry;
         if (!card) return;
         const rect = card.getBoundingClientRect();
-        if (rect.bottom < -320 || rect.top > vh + 320) return;
+        if ((rect.width === 0 && rect.height === 0) || rect.bottom < -320 || rect.top > vh + 320) return;
 
         const cardCenter = rect.top + (rect.height * 0.5);
         const viewportCenter = vh * 0.5;
@@ -6263,6 +6264,8 @@ function updateScrollDrivenPosterTransforms() {
         if (centerDist < closestDist && mapMode) {
             closestDist = centerDist;
             closestMode = mapMode;
+            const parentSection = card.closest('section');
+            closestSectionId = parentSection ? parentSection.id : '';
         }
         const rawProgress = (cardCenter - viewportCenter) / (vh * 0.78);
         const clamped = Math.max(-1.25, Math.min(1.25, rawProgress));
@@ -6294,6 +6297,17 @@ function updateScrollDrivenPosterTransforms() {
 
     if (closestMode && globe && typeof globe.setOverlayMode === 'function') {
         globe.setOverlayMode(closestMode);
+    }
+
+    if (window.RecapCollections && typeof window.RecapCollections.setActiveGlobeSection === 'function') {
+        const withinShowcaseRange = closestDist < (vh * 0.65);
+        if (withinShowcaseRange && closestSectionId === 'story-countries-card') {
+            window.RecapCollections.setActiveGlobeSection('countries');
+        } else if (withinShowcaseRange && closestSectionId === 'story-states-card') {
+            window.RecapCollections.setActiveGlobeSection('states');
+        } else {
+            window.RecapCollections.setActiveGlobeSection(null);
+        }
     }
 }
 
@@ -6722,19 +6736,33 @@ function initGlobeMapReveal() {
             return;
         }
 
-        // Ensure fixed-speed rotation is always active
-        if (globe && globe.autoRotateEnabled === false && typeof globe.startRotation === 'function') {
+        // Ensure fixed-speed rotation is active unless a zoomed states showcase is holding focus
+        if (globe && globe.autoRotateEnabled === false && !globe.holdFocusRotation && typeof globe.startRotation === 'function') {
             globe.autoRotateEnabled = true;
             globe.startRotation();
         }
 
+        // Elevate centered 3D globe clarity when the Countries or States showcase card is in focus
+        let showcaseProgress = 0;
+        const showcaseIds = ['story-countries-card', 'story-states-card'];
+        for (let i = 0; i < showcaseIds.length; i += 1) {
+            const secEl = document.getElementById(showcaseIds[i]);
+            if (!secEl || secEl.classList.contains('hidden')) continue;
+            const sRect = secEl.getBoundingClientRect();
+            if (sRect.height <= 0) continue;
+            const sCenter = sRect.top + (sRect.height * 0.5);
+            const proximity = Math.max(0, 1 - (Math.abs(sCenter - (viewportHeight * 0.5)) / (viewportHeight * 0.62)));
+            if (proximity > showcaseProgress) showcaseProgress = proximity;
+        }
+
         const eased = easeOutCubic(revealProgress);
+        const showcaseOpacity = baseOpacity + ((0.95 - baseOpacity) * easeOutCubic(showcaseProgress));
         const currentSize = Math.round(baseSize + ((revealedSize - baseSize) * eased));
         const currentLeft = Math.round((viewportWidth - currentSize) / 2);
         const currentTop = isMobile && revealProgress > 0.3
             ? Math.round(((viewportHeight - currentSize) / 2) - (16 * eased))
             : Math.round((viewportHeight - currentSize) / 2);
-        const currentOpacity = baseOpacity + ((1 - baseOpacity) * eased);
+        const currentOpacity = Math.max(baseOpacity + ((1 - baseOpacity) * eased), showcaseOpacity);
 
         globeContainer.style.position = 'fixed';
         globeContainer.style.left = `${currentLeft}px`;
@@ -7188,6 +7216,10 @@ function setActiveMapPosterTheme(themeId, options = {}) {
         }
     }
 }
+
+window.getMainGlobe = function getMainGlobe() {
+    return globe || bgGlobe || null;
+};
 
 window.focusMainGlobeOn = function focusMainGlobeOn(lng, lat, label = '') {
     if (!Number.isFinite(lng) || !Number.isFinite(lat)) return;

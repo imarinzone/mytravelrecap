@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Global Leaderboard — My Travel Recap</title>
-    <meta name="description" content="Explore top global travelers ranked by all-time highest distance, countries visited, states explored, visits, trips, and CO2 saved.">
+    <meta name="description" content="Explore top global travelers ranked by distance, countries visited, states explored per country, trips, and CO2 saved.">
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="stylesheet" href="tailwind.css?v=20261213i">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -154,9 +154,23 @@
             background: var(--poster-surface-elevated, rgba(248, 250, 252, 0.08));
         }
 
-        #year-timeline-bar .timeline-year-btn.active {
+        #year-timeline-bar .timeline-year-btn.active,
+        #lb-year-tabs .timeline-year-btn.active,
+        #lb-country-tabs .timeline-year-btn.active {
             background: var(--poster-accent, #38bdf8);
             color: var(--poster-accent-contrast, #0a121e);
+        }
+
+        .lb-year-dock {
+            display: inline-flex;
+            align-items: center;
+            max-width: min(94vw, 640px);
+            padding: 4px 6px;
+            border-radius: 9999px;
+            background: var(--poster-surface-glass, rgba(9, 17, 27, 0.72));
+            border: 1px solid var(--poster-hairline, rgba(248, 250, 252, 0.16));
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
         }
 
         @media (max-width: 767px) {
@@ -212,7 +226,6 @@
                             <button type="button" role="tab" data-sort="distance" aria-selected="true" class="timeline-year-btn active">Distance</button>
                             <button type="button" role="tab" data-sort="countries" aria-selected="false" class="timeline-year-btn">Countries</button>
                             <button type="button" role="tab" data-sort="states" aria-selected="false" class="timeline-year-btn">States</button>
-                            <button type="button" role="tab" data-sort="visits" aria-selected="false" class="timeline-year-btn">Visits</button>
                             <button type="button" role="tab" data-sort="trips" aria-selected="false" class="timeline-year-btn">Trips</button>
                             <button type="button" role="tab" data-sort="co2" aria-selected="false" class="timeline-year-btn">CO₂ Saved</button>
                         </div>
@@ -279,7 +292,7 @@
     <!-- Quiet Persistent Footer (identical to main page) -->
     <div class="fixed bottom-0 left-0 right-0 z-[290] pointer-events-none">
         <p class="text-center poster-ink-muted text-xs pb-1 flex items-center justify-center gap-1.5 flex-wrap transition-colors duration-300">
-            <span class="pointer-events-auto">Built in India by
+            <span class="pointer-events-auto">Built with ❤️ by
                 <a href="https://github.com/imarinzone"
                     class="underline landing-footer-link transition-colors">@imarinzone</a>
             </span>
@@ -308,10 +321,26 @@
             <h1 class="font-poster text-4xl sm:text-6xl font-extrabold tracking-tight poster-ink transition-colors duration-300">
                 Global Leaderboard
             </h1>
-            <p class="text-sm sm:text-base poster-ink-muted mt-3 leading-relaxed">
+            <p id="lb-period-subtitle" class="text-sm sm:text-base poster-ink-muted mt-3 leading-relaxed">
                 All-time highest records &amp; verified Digital Passports from opted-in travelers.
             </p>
-            <div class="mt-5 flex flex-wrap items-center justify-center gap-3">
+            <!-- Per-Year Leaderboard Selector -->
+            <div class="mt-5 flex justify-center">
+                <div class="lb-year-dock">
+                    <div id="lb-year-tabs" class="timeline-modern-container" role="tablist" aria-label="Filter leaderboard by year">
+                        <button type="button" role="tab" data-year="all" aria-selected="true" class="timeline-year-btn active">All-Time</button>
+                    </div>
+                </div>
+            </div>
+            <!-- Per-Country Filter (shown only on the States leaderboard) -->
+            <div id="lb-country-filter-wrap" class="mt-3 hidden flex justify-center">
+                <div class="lb-year-dock">
+                    <div id="lb-country-tabs" class="timeline-modern-container" role="tablist" aria-label="Filter states leaderboard by country">
+                        <button type="button" role="tab" data-country="all" aria-selected="true" class="timeline-year-btn active">All Countries</button>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-4 flex flex-wrap items-center justify-center gap-3">
                 <div class="relative w-full sm:w-72">
                     <span class="material-icons-round text-base poster-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
                     <input type="search" id="lb-search-input" maxlength="60" placeholder="Search name or #ID…"
@@ -377,10 +406,16 @@
 
             <div id="lb-spotlight-not-found" class="hidden py-6 text-center space-y-3">
                 <p id="lb-spotlight-not-found-text" class="text-sm poster-ink-muted">No traveler found for this ID.</p>
-                <button type="button" id="lb-spotlight-reset-btn"
-                    class="earth-action-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold border cursor-pointer">
-                    <span>View All Travelers</span>
-                </button>
+                <div class="flex flex-wrap items-center justify-center gap-2">
+                    <button type="button" id="lb-spotlight-alltime-btn"
+                        class="hidden landing-primary-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer">
+                        <span>Switch to All-Time</span>
+                    </button>
+                    <button type="button" id="lb-spotlight-reset-btn"
+                        class="earth-action-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold border cursor-pointer">
+                        <span>View All Travelers</span>
+                    </button>
+                </div>
             </div>
         </section>
 
@@ -435,31 +470,35 @@
             <!-- Empty State -->
             <div id="lb-empty" class="hidden py-16 px-6 text-center max-w-md mx-auto">
                 <span class="material-icons-round text-4xl poster-accent mb-3" aria-hidden="true">emoji_events</span>
-                <h2 class="font-poster text-xl font-bold poster-ink">No leaderboard entries yet</h2>
+                <h2 id="lb-empty-title" class="font-poster text-xl font-bold poster-ink">No leaderboard entries yet</h2>
                 <p id="lb-empty-copy" class="poster-ink-muted text-sm mt-2 leading-relaxed">
                     Be the first traveler on the board. Upload your Google Timeline file and opt in on the final recap screen to save your highest stats &amp; Digital Passport.
                 </p>
-                <a href="/"
-                    class="landing-primary-btn mt-5 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap">
-                    <span class="material-icons-round text-base" aria-hidden="true">upload_file</span>
-                    <span>Upload Your Timeline</span>
-                </a>
+                <div class="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                    <button type="button" id="lb-empty-alltime-btn"
+                        class="hidden earth-action-btn inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold border whitespace-nowrap cursor-pointer">
+                        <span>View All-Time Board</span>
+                    </button>
+                    <a href="/"
+                        class="landing-primary-btn inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap">
+                        <span class="material-icons-round text-base" aria-hidden="true">upload_file</span>
+                        <span>Upload Your Timeline</span>
+                    </a>
+                </div>
             </div>
 
             <!-- Data Table -->
             <div id="lb-table-wrap" class="hidden overflow-x-auto">
                 <table class="w-full text-left border-collapse">
-                    <thead>
+                    <thead id="lb-table-head">
                         <tr class="border-b border-current/15 text-xs font-semibold poster-ink-muted">
                             <th class="py-3.5 pl-5 pr-3 w-16">Rank</th>
                             <th class="py-3.5 px-3">Traveler</th>
-                            <th class="py-3.5 px-3 hidden sm:table-cell">Flags</th>
                             <th class="py-3.5 px-3 text-right">Distance</th>
-                            <th class="py-3.5 px-3 text-right">Countries</th>
-                            <th class="py-3.5 px-3 text-right">States</th>
-                            <th class="py-3.5 px-3 text-right hidden md:table-cell">Visits</th>
-                            <th class="py-3.5 px-3 text-right hidden lg:table-cell">Trips</th>
-                            <th class="py-3.5 px-3 text-right hidden xl:table-cell">CO₂ Saved</th>
+                            <th class="py-3.5 px-3 text-right hidden sm:table-cell">Flying</th>
+                            <th class="py-3.5 px-3 text-right hidden md:table-cell">Driving</th>
+                            <th class="py-3.5 px-3 text-right hidden lg:table-cell">Transit</th>
+                            <th class="py-3.5 px-3 text-right hidden xl:table-cell">Longest Drive</th>
                             <th class="py-3.5 pl-2 pr-5 text-right">Passport</th>
                         </tr>
                     </thead>
@@ -499,9 +538,9 @@
     <script src="components/country-flags.js?v=20261213g"></script>
     <script src="components/map-poster-themes.js?v=20261213g"></script>
     <script src="components/qr-canvas.js?v=20261213g"></script>
-    <script src="components/collection-share-cards.js?v=20261213h"></script>
+    <script src="components/collection-share-cards.js?v=20261214g"></script>
     <script type="module" src="components/firebase-auth-client.js?v=20261213g"></script>
-    <script src="components/leaderboard-page.js?v=20261213i"></script>
+    <script src="components/leaderboard-page.js?v=20261214g"></script>
 </body>
 
 </html>

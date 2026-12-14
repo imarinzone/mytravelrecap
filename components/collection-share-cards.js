@@ -1345,8 +1345,25 @@
         drawPosterWordmarkFooter(ctx, W, H, colors);
     }
 
+    function extractPassportYear(dataset = {}) {
+        const direct = Number.parseInt(String(dataset.year ?? ''), 10);
+        if (Number.isInteger(direct) && direct >= 1995 && direct <= 2100) {
+            return direct;
+        }
+        if (typeof dataset.periodLabel === 'string') {
+            const match = dataset.periodLabel.match(/\b(199\d|20\d{2}|2100)\b/);
+            if (match) {
+                const parsed = Number.parseInt(match[1], 10);
+                if (Number.isInteger(parsed) && parsed >= 1995 && parsed <= 2100) {
+                    return parsed;
+                }
+            }
+        }
+        return null;
+    }
+
     function buildLeaderboardQrUrl(dataset = {}) {
-        let origin = 'https://mytravelrecap.app';
+        let origin = 'https://mytravelrecap.com';
         try {
             if (typeof window !== 'undefined' && window.location && /^https?:$/i.test(window.location.protocol)) {
                 origin = window.location.origin;
@@ -1359,6 +1376,10 @@
             url.searchParams.set('userId', String(entryId));
         } else if (dataset.holderName && dataset.holderName !== 'Global Traveler' && dataset.holderName !== 'GLOBAL TRAVELER') {
             url.searchParams.set('search', String(dataset.holderName).trim().slice(0, 40));
+        }
+        const passportYear = extractPassportYear(dataset);
+        if (passportYear) {
+            url.searchParams.set('year', String(passportYear));
         }
         return url.toString();
     }
@@ -1493,169 +1514,9 @@
         ctx.restore();
     }
 
-    function drawGoldenGlobeLaurelSeal(ctx, cx, cy, goldMain, goldLight, inkDark, paperBg) {
-        ctx.save();
-
-        // Outer subtle globe circle
-        const globeR = 68;
-        const globeGrad = ctx.createRadialGradient(cx - 18, cy - 18, 12, cx, cy, globeR);
-        globeGrad.addColorStop(0, '#FDFBF4');
-        globeGrad.addColorStop(1, '#EFE7D2');
-        ctx.beginPath();
-        ctx.arc(cx, cy, globeR, 0, Math.PI * 2);
-        ctx.fillStyle = globeGrad;
-        ctx.fill();
-
-        // Clip inside globe for continents & graticules
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(cx, cy, globeR, 0, Math.PI * 2);
-        ctx.clip();
-
-        // Soft latitude & longitude grid lines
-        ctx.strokeStyle = 'rgba(181, 146, 75, 0.35)';
-        ctx.lineWidth = 1.2;
-        [-38, -19, 0, 19, 38].forEach((dy) => {
-            ctx.beginPath();
-            ctx.moveTo(cx - globeR, cy + dy);
-            ctx.lineTo(cx + globeR, cy + dy);
-            ctx.stroke();
-        });
-        [18, 42].forEach((rx) => {
-            ctx.beginPath();
-            ctx.ellipse(cx, cy, rx, globeR, 0, 0, Math.PI * 2);
-            ctx.stroke();
-        });
-        ctx.beginPath();
-        ctx.moveTo(cx, cy - globeR);
-        ctx.lineTo(cx, cy + globeR);
-        ctx.stroke();
-
-        // Stylized golden continents silhouette (Americas, Europe/Africa, Asia)
-        ctx.fillStyle = '#C19E55';
-        const drawBlob = (pts) => {
-            ctx.beginPath();
-            pts.forEach((p, idx) => {
-                const px = cx + p[0] * globeR;
-                const py = cy + p[1] * globeR;
-                if (idx === 0) ctx.moveTo(px, py);
-                else ctx.lineTo(px, py);
-            });
-            ctx.closePath();
-            ctx.fill();
-        };
-        // Americas left
-        drawBlob([[-0.85, -0.52], [-0.45, -0.62], [-0.28, -0.35], [-0.42, -0.10], [-0.52, 0.02], [-0.30, 0.14], [-0.22, 0.42], [-0.36, 0.78], [-0.54, 0.62], [-0.62, 0.25], [-0.74, -0.08], [-0.88, -0.28]]);
-        // Europe & Africa center-right
-        drawBlob([[0.04, -0.58], [0.42, -0.64], [0.56, -0.40], [0.36, -0.22], [0.46, -0.08], [0.64, 0.08], [0.52, 0.44], [0.34, 0.72], [0.16, 0.56], [0.12, 0.20], [-0.04, 0.02], [0.02, -0.24]]);
-        // Asia / Oceania edge
-        drawBlob([[0.50, -0.52], [0.95, -0.48], [0.98, 0.05], [0.76, 0.14], [0.60, -0.12]]);
-        drawBlob([[0.64, 0.36], [0.88, 0.38], [0.86, 0.60], [0.66, 0.56]]);
-
-        ctx.restore();
-
-        // Crisp double gold rim around globe
-        ctx.beginPath();
-        ctx.arc(cx, cy, globeR, 0, Math.PI * 2);
-        ctx.strokeStyle = goldMain;
-        ctx.lineWidth = 2.6;
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(cx, cy, globeR + 5, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(197, 160, 89, 0.45)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-
-        // Curved arch text around top of globe
-        drawCurvedArcText(
-            ctx,
-            'MY TRAVEL RECAP • DIGITAL ID • PASSBOOK',
-            cx,
-            cy,
-            88,
-            -Math.PI * 0.96,
-            -Math.PI * 0.04,
-            '700 11.5px "Plus Jakarta Sans", "DM Sans", sans-serif',
-            inkDark
-        );
-
-        // 3 small gold stars flanking each upper shoulder
-        const starAngles = [-2.52, -2.30, -2.08, -1.06, -0.84, -0.62];
-        starAngles.forEach((ang, i) => {
-            const sr = i === 1 || i === 4 ? 114 : 109;
-            drawFivePointStar(ctx, cx + Math.cos(ang) * sr, cy + Math.sin(ang) * sr, 6.5, 2.8, goldLight);
-        });
-
-        // Symmetrical golden laurel branches curving along bottom & sides
-        [-1, 1].forEach((side) => {
-            ctx.save();
-            ctx.strokeStyle = goldMain;
-            ctx.lineWidth = 2.2;
-            ctx.beginPath();
-            const steps = 16;
-            for (let i = 0; i <= steps; i++) {
-                const t = i / steps;
-                const ang = side === -1
-                    ? Math.PI * 0.58 + t * Math.PI * 0.44
-                    : Math.PI * 0.42 - t * Math.PI * 0.44;
-                const bx = cx + Math.cos(ang) * 104;
-                const by = cy + Math.sin(ang) * 104;
-                if (i === 0) ctx.moveTo(bx, by);
-                else ctx.lineTo(bx, by);
-            }
-            ctx.stroke();
-
-            // Paired laurel leaves along the branch
-            for (let i = 1; i <= 7; i++) {
-                const t = i / 7.6;
-                const ang = side === -1
-                    ? Math.PI * 0.60 + t * Math.PI * 0.42
-                    : Math.PI * 0.40 - t * Math.PI * 0.42;
-                const lx = cx + Math.cos(ang) * 104;
-                const ly = cy + Math.sin(ang) * 104;
-                const tangent = side === -1 ? ang + Math.PI / 2 : ang - Math.PI / 2;
-
-                [-1, 1].forEach((leafSide) => {
-                    ctx.save();
-                    ctx.translate(lx, ly);
-                    ctx.rotate(tangent + leafSide * 0.52);
-                    ctx.fillStyle = leafSide === 1 ? goldMain : goldLight;
-                    ctx.beginPath();
-                    ctx.ellipse(9, 0, 9.5, 3.6, 0, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.restore();
-                });
-            }
-            ctx.restore();
-        });
-
-        // Gold biometric e-passport chip emblem at bottom center of wreath
-        const chipW = 38;
-        const chipH = 24;
-        const chipX = cx - chipW / 2;
-        const chipY = cy + 94;
-        roundRect(ctx, chipX, chipY, chipW, chipH, 4);
-        ctx.fillStyle = goldMain;
-        ctx.fill();
-        ctx.strokeStyle = paperBg;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(chipX, chipY + chipH / 2);
-        ctx.lineTo(chipX + chipW, chipY + chipH / 2);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(cx, chipY + chipH / 2, 6.2, 0, Math.PI * 2);
-        ctx.fillStyle = goldMain;
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.restore();
-    }
-
     const VERIFIED_SEAL_IMAGE_CANDIDATES = [
-        '/public/assets/aistudio/1797185267744_087a4c48.png',
-        '/assets/aistudio/1797185267744_087a4c48.png'
+        '/assets/aistudio/1797185267744_087a4c48.png',
+        '/public/assets/aistudio/1797185267744_087a4c48.png'
     ];
     let verifiedSealImgCache = null;
     let verifiedSealImgPromise = null;
@@ -2173,8 +2034,8 @@
      * 3. DIGITAL PASSPORT PASSBOOK — INSTAGRAM POST SIZE ONLY (4:5 — 1080x1350)
      * Inspired by luxury cream-and-navy notched boarding-pass / digital travel passbooks:
      *  - Warm cream backdrop with soft floating shadow & side semicircular tear notches
-     *  - Deep diplomatic navy header banner with gold mytravelrecap.com wordmark & holographic Verified seal image
-     *  - Golden globe + laurel wreath seal alongside clean 2-column traveler stats & blue-ink signature
+     *  - Deep diplomatic navy header banner with gold mytravelrecap.com wordmark
+     *  - Holographic Verified Traveler seal image on the left alongside clean 2-column traveler stats & blue-ink signature
      *  - Perforated "GLOBAL ENTRY & VISA RECORD" seam
      *  - Randomized geometric rubber-inked customs stamps across 14 polygon & circular silhouettes
      *  - Scannable QR code (opens exact user stats via /leaderboard?userId=<id>) + barcode + ICAO MRZ + gold bottom tab
@@ -2189,9 +2050,10 @@
         const totalTrips = typeof dataset.totalTrips === 'number' ? dataset.totalTrips : 0;
         const holderName = (dataset.holderName || 'Global Traveler').trim() || 'Global Traveler';
         const entryId = Number(dataset.leaderboardId || dataset.entryId || dataset.id) || null;
+        const passportYear = extractPassportYear(dataset);
         const docDigits = entryId
             ? `92${String(entryId).padStart(6, '0')}`
-            : `92${String(countries.length).padStart(2, '0')}${String(totalStates).padStart(2, '0')}${String(new Date().getFullYear()).slice(-2)}`;
+            : `92${String(countries.length).padStart(2, '0')}${String(totalStates).padStart(2, '0')}${String(passportYear || new Date().getFullYear()).slice(-2)}`;
         const qrUrl = dataset.qrUrl || buildLeaderboardQrUrl(dataset);
         const stampRng = createSeededRng(dataset.stampSeed != null ? dataset.stampSeed : (Math.floor(Math.random() * 0x7fffffff) ^ Date.now()));
 
@@ -2310,6 +2172,7 @@
         ctx.stroke();
 
         // Sub-header Left: PASSEPORT / DIGITAL TRAVEL PASSBOOK + Country/Doc No
+        const periodBadgeReservedW = 210;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.fillStyle = goldLight;
@@ -2319,10 +2182,55 @@
         ctx.fillStyle = '#F7F4EC';
         ctx.font = '700 20px "Plus Jakarta Sans", "DM Sans", sans-serif';
         const subDocLine = `${primaryCode} / ${primaryName}  •  DOC NO: ${docDigits}`;
-        ctx.fillText(truncateText(ctx, subDocLine, 610), innerL, cardY + 174);
+        ctx.fillText(truncateText(ctx, subDocLine, innerR - innerL - periodBadgeReservedW), innerL, cardY + 174);
 
-        // 4. UPPER IDENTITY SECTION (Golden Globe Seal + 2-Column Data Grid + Signature)
-        drawGoldenGlobeLaurelSeal(ctx, cardX + 168, 462, goldMain, goldLight, inkDark, cardPaper);
+        // Sub-header Right: Calendar Year / Record Period imprint
+        ctx.save();
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = 'rgba(215, 185, 119, 0.85)';
+        ctx.font = '700 13px "JetBrains Mono", monospace';
+        ctx.fillText(passportYear ? 'CALENDAR YEAR' : 'RECORD PERIOD', innerR, cardY + 138);
+        ctx.fillStyle = '#F7F4EC';
+        ctx.font = passportYear ? '800 34px "JetBrains Mono", monospace' : '800 26px "JetBrains Mono", monospace';
+        ctx.fillText(passportYear ? String(passportYear) : 'ALL-TIME', innerR, cardY + 160);
+        ctx.restore();
+
+        // 4. UPPER IDENTITY SECTION (Holographic Verified Seal Image on Left + 2-Column Data Grid + Signature)
+        const sealSize = 258;
+        const sealCx = cardX + 178;
+        const sealCy = 466;
+        const sealX = sealCx - sealSize / 2;
+        const sealY = sealCy - sealSize / 2;
+        const sealImg = dataset.verifiedSealImage || verifiedSealImgCache;
+        if (sealImg && sealImg.complete && sealImg.naturalWidth > 0) {
+            ctx.save();
+            // Clip generously outside scalloped edge (and inside far corner) so any corner mark is excluded while preserving full drop shadow
+            ctx.beginPath();
+            ctx.arc(sealCx, sealCy, sealSize * 0.54, 0, Math.PI * 2);
+            ctx.clip();
+            ctx.shadowColor = 'rgba(20, 32, 54, 0.24)';
+            ctx.shadowBlur = 18;
+            ctx.shadowOffsetY = 7;
+            ctx.drawImage(sealImg, sealX, sealY, sealSize, sealSize);
+            ctx.restore();
+        } else {
+            // Subtle fallback rosette if image is still loading in headless environment
+            ctx.save();
+            drawScallopedCirclePath(ctx, sealCx, sealCy, 96, 28, 5);
+            ctx.fillStyle = goldLight;
+            ctx.fill();
+            ctx.strokeStyle = navyBottom;
+            ctx.lineWidth = 5;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(sealCx - 24, sealCy + 4);
+            ctx.lineTo(sealCx - 6, sealCy + 22);
+            ctx.lineTo(sealCx + 28, sealCy - 18);
+            ctx.stroke();
+            ctx.restore();
+        }
 
         const col1X = cardX + 332;
         const col2X = cardX + 610;
@@ -2346,10 +2254,10 @@
         drawPassField(col1X, 408, col1W, 'COUNTRIES STAMPED', `${countries.length} ${countries.length === 1 ? 'COUNTRY' : 'COUNTRIES'}`);
         drawPassField(col2X, 408, col2W, 'STATES & REGIONS', `${totalStates} ${totalStates === 1 ? 'REGION' : 'REGIONS'}`);
 
-        drawPassField(col1X, 474, col1W, 'LIFETIME DISTANCE', `${totalKm} KM`);
+        drawPassField(col1X, 474, col1W, passportYear ? `${passportYear} DISTANCE` : 'LIFETIME DISTANCE', `${totalKm} KM`);
         const journeyVal = totalTrips > 0
             ? `${totalTrips.toLocaleString()} TRIPS`
-            : (totalVisits > 0 ? `${totalVisits.toLocaleString()} VISITS` : `ISSUED ${new Date().getFullYear()}`);
+            : (totalVisits > 0 ? `${totalVisits.toLocaleString()} VISITS` : `ISSUED ${passportYear || new Date().getFullYear()}`);
         drawPassField(col2X, 474, col2W, 'JOURNEYS LOGGED', journeyVal);
 
         // Holder Signature Row
@@ -2371,40 +2279,8 @@
         ctx.lineTo(innerR, 588);
         ctx.stroke();
 
-        // Holographic Uploaded Verified Traveler Seal Image (replaces the text-based VERIFIED TRAVELER badge)
-        const sealSize = 160;
-        const sealX = innerR - sealSize + 6;
-        const sealY = cardY + 112;
-        const sealImg = dataset.verifiedSealImage || verifiedSealImgCache;
-        if (sealImg && sealImg.complete && sealImg.naturalWidth > 0) {
-            ctx.save();
-            ctx.shadowColor = 'rgba(10, 20, 38, 0.36)';
-            ctx.shadowBlur = 18;
-            ctx.shadowOffsetY = 6;
-            ctx.drawImage(sealImg, sealX, sealY, sealSize, sealSize);
-            ctx.restore();
-        } else {
-            // Subtle fallback rosette if image is still loading in headless environment
-            const scx = sealX + sealSize / 2;
-            const scy = sealY + sealSize / 2;
-            ctx.save();
-            drawScallopedCirclePath(ctx, scx, scy, sealSize * 0.42, 24, 4);
-            ctx.fillStyle = goldLight;
-            ctx.fill();
-            ctx.strokeStyle = navyBottom;
-            ctx.lineWidth = 4;
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            ctx.beginPath();
-            ctx.moveTo(scx - 16, scy + 2);
-            ctx.lineTo(scx - 4, scy + 14);
-            ctx.lineTo(scx + 18, scy - 12);
-            ctx.stroke();
-            ctx.restore();
-        }
-
-        // 5. PERFORATED CENTER SEAM ("GLOBAL ENTRY & VISA RECORD")
-        const seamLabel = 'GLOBAL ENTRY & VISA RECORD';
+        // 5. PERFORATED CENTER SEAM ("2024 ENTRY & VISA RECORD" or "GLOBAL ENTRY & VISA RECORD")
+        const seamLabel = passportYear ? `${passportYear} ENTRY & VISA RECORD` : 'GLOBAL ENTRY & VISA RECORD';
         ctx.font = '800 18px "Plus Jakarta Sans", "DM Sans", sans-serif';
         const seamTextW = ctx.measureText(seamLabel).width;
         const seamCenterX = cardX + cardW / 2;
@@ -2493,7 +2369,10 @@
                     if (idx < shown.length) {
                         const inkColor = stampInks[idx % stampInks.length];
                         const shapeType = shuffledShapes[idx % shuffledShapes.length];
-                        drawCountryPassportStamp(ctx, shown[idx], cxCell, cyCell, cellW, cellH, idx, inkColor, cardPaper, shapeType, stampRng);
+                        const stampCountry = (passportYear && !shown[idx].lastYear)
+                            ? { ...shown[idx], lastYear: passportYear }
+                            : shown[idx];
+                        drawCountryPassportStamp(ctx, stampCountry, cxCell, cyCell, cellW, cellH, idx, inkColor, cardPaper, shapeType, stampRng);
                     } else if (overflow > 0) {
                         // Overflow scalloped geometric customs seal
                         ctx.save();
@@ -2561,7 +2440,9 @@
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.fillText(
-            entryId ? `SCAN QR FOR LIVE STATS  •  ID #${entryId}` : 'SCAN QR FOR LIVE LEADERBOARD STATS',
+            entryId
+                ? `SCAN QR FOR ${passportYear ? `${passportYear} ` : 'LIVE '}STATS  •  ID #${entryId}`
+                : `SCAN QR FOR ${passportYear ? `${passportYear} ` : 'LIVE '}LEADERBOARD STATS`,
             bcX,
             stripY + 80
         );
@@ -2634,11 +2515,102 @@
         return renderDigitalPassportCanvas(enriched, theme, width, height);
     }
 
+    function getCountryAdmin1FeaturesForGlobe(countryEntry, admin1GeoJSON) {
+        const country = countryEntry || { name: '', code: '', states: [], points: [] };
+        const visitedStates = Array.isArray(country.states) ? country.states : [];
+        const countryCode = (country.code || '').toUpperCase();
+        const rawAdmin1 = admin1GeoJSON && Array.isArray(admin1GeoJSON.features)
+            ? admin1GeoJSON.features.filter((f) => admin1FeatureBelongsToCountry(f, country))
+            : [];
+
+        const matchedFeatures = [];
+        const unmatchedFeatures = [];
+        rawAdmin1.forEach((f) => {
+            const match = admin1FeatureMatchesVisitedState(f, visitedStates, country.points);
+            if (match) {
+                matchedFeatures.push({
+                    feature: f,
+                    isVisited: true,
+                    stateName: match.name || (f.properties && (f.properties.name || f.properties.name_en)) || '',
+                    visits: match.visits || 1
+                });
+            } else {
+                unmatchedFeatures.push({
+                    feature: f,
+                    isVisited: false,
+                    stateName: (f.properties && (f.properties.name || f.properties.name_en)) || '',
+                    visits: 0
+                });
+            }
+        });
+
+        let bounds = MAINLAND_BOUNDS_BY_ISO2[countryCode] ? [...MAINLAND_BOUNDS_BY_ISO2[countryCode]] : null;
+        if (!bounds && rawAdmin1.length) {
+            let minLng = Infinity;
+            let maxLng = -Infinity;
+            let minLat = Infinity;
+            let maxLat = -Infinity;
+            rawAdmin1.forEach((f) => {
+                const b = computeFeatureBounds(f);
+                if (!b || b[2] - b[0] > 180) return;
+                if (b[0] < minLng) minLng = b[0];
+                if (b[1] < minLat) minLat = b[1];
+                if (b[2] > maxLng) maxLng = b[2];
+                if (b[3] > maxLat) maxLat = b[3];
+            });
+            if (Number.isFinite(minLng)) {
+                bounds = [minLng, minLat, maxLng, maxLat];
+            }
+        }
+
+        if (!bounds) {
+            let minLng = Infinity;
+            let maxLng = -Infinity;
+            let minLat = Infinity;
+            let maxLat = -Infinity;
+            const pts = [];
+            if (Number.isFinite(country.lat) && Number.isFinite(country.lng)) pts.push([country.lat, country.lng]);
+            visitedStates.forEach((s) => {
+                if (Number.isFinite(s.lat) && Number.isFinite(s.lng)) pts.push([s.lat, s.lng]);
+            });
+            pts.forEach(([lat, lng]) => {
+                minLng = Math.min(minLng, lng);
+                maxLng = Math.max(maxLng, lng);
+                minLat = Math.min(minLat, lat);
+                maxLat = Math.max(maxLat, lat);
+            });
+            if (Number.isFinite(minLng)) {
+                const pad = 4;
+                bounds = [minLng - pad, minLat - pad, maxLng + pad, maxLat + pad];
+            }
+        }
+
+        let centerLng = Number.isFinite(country.lng) ? country.lng : 0;
+        let centerLat = Number.isFinite(country.lat) ? country.lat : 20;
+        let spanDeg = 28;
+        if (bounds) {
+            centerLng = (bounds[0] + bounds[2]) / 2;
+            centerLat = (bounds[1] + bounds[3]) / 2;
+            const cosLat = Math.max(0.35, Math.cos((centerLat * Math.PI) / 180));
+            const lngSpan = Math.abs(bounds[2] - bounds[0]) * cosLat;
+            const latSpan = Math.abs(bounds[3] - bounds[1]);
+            spanDeg = Math.max(8, Math.min(72, Math.max(lngSpan, latSpan)));
+        }
+
+        return {
+            features: [...unmatchedFeatures, ...matchedFeatures],
+            centerLng,
+            centerLat,
+            spanDeg
+        };
+    }
+
     root.CollectionShareCards = {
         loadWorldCountriesGeoJSON,
         loadAdmin1GeoJSON,
         loadVerifiedSealImage,
         buildLeaderboardQrUrl,
+        getCountryAdmin1FeaturesForGlobe,
         drawHighlightedCountriesWorldMap,
         drawHighlightedCountryStatesMap,
         drawCountriesVisitedCard,

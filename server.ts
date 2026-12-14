@@ -16,6 +16,7 @@ import {
   upsertHighestLeaderboardStats,
   type LeaderboardSortKey,
   type LeaderboardSubmissionInput,
+  type LeaderboardYearlySubmissionInput,
 } from './src/db/leaderboard.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -25,7 +26,44 @@ const app = express();
 const PORT = Number(process.env['PORT']) || 3000;
 const HOST = '0.0.0.0';
 
-app.use(express.json({ limit: '64kb' }));
+// Proxy Firebase Auth/Firebase resources for the custom authDomain (must run before static & SPA catch-all).
+const FIREBASE_AUTH_HOST = 'gen-lang-client-0859071543.firebaseapp.com';
+const CUSTOM_AUTH_DOMAIN = 'mytravelrecap.com';
+app.use(['/__/auth', '/__/firebase'], async (req: Request, res: Response) => {
+  try {
+    const forwardHeaders: Record<string, string> = {
+      accept: req.headers.accept || '*/*',
+    };
+    if (typeof req.headers['user-agent'] === 'string') {
+      forwardHeaders['user-agent'] = req.headers['user-agent'];
+    }
+    if (typeof req.headers['accept-language'] === 'string') {
+      forwardHeaders['accept-language'] = req.headers['accept-language'];
+    }
+    const upstream = await fetch(
+      `https://${FIREBASE_AUTH_HOST}${req.baseUrl}${req.url}`,
+      {
+        method: req.method,
+        headers: forwardHeaders,
+        redirect: 'manual',
+      },
+    );
+    res.status(upstream.status);
+    for (const h of ['content-type', 'cache-control', 'location']) {
+      const v = upstream.headers.get(h);
+      if (v) res.setHeader(h, v);
+    }
+    if (req.method === 'HEAD') {
+      res.end();
+      return;
+    }
+    res.send(Buffer.from(await upstream.arrayBuffer()));
+  } catch {
+    res.status(502).send('Auth proxy error');
+  }
+});
+
+app.use(express.json({ limit: '128kb' }));
 
 function getMapsApiKey(): string {
   return (
@@ -79,12 +117,174 @@ function sanitizeCountryCodes(raw: unknown): string[] {
   return valid;
 }
 
+function sanitizeSingleCountryCode(raw: unknown): string {
+  const code = String(raw || '').trim().toUpperCase();
+  return /^[A-Z]{2}$/.test(code) ? code : '';
+}
+
+function sanitizeStatesByCountry(raw: unknown): Record<string, number> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Record<string, number> = {};
+  let count = 0;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const code = sanitizeSingleCountryCode(k);
+    if (!code) continue;
+    const n = clampNumber(v, 0, 500, true);
+    if (n <= 0) continue;
+    out[code] = n;
+    count += 1;
+    if (count >= 250) break;
+  }
+  return out;
+}
+
+function mergeSanitizedStatesByCountry(
+  a: Record<string, number>,
+  b: Record<string, number>,
+): Record<string, number> {
+  const merged: Record<string, number> = { ...a };
+  for (const [code, val] of Object.entries(b)) {
+    merged[code] = Math.max(merged[code] || 0, val);
+  }
+  return merged;
+}
+
+function parseOptionalYear(raw: unknown): number | null {
+  if (raw === undefined || raw === null) return null;
+  const str = String(raw).trim();
+  if (!/^\d{4}$/.test(str)) return null;
+  const num = Number.parseInt(str, 10);
+  if (!Number.isInteger(num) || num < 1995 || num > 2100) return null;
+  return num;
+}
+
+function sanitizeYearlyStats(raw: unknown): LeaderboardYearlySubmissionInput[] {
+  if (!Array.isArray(raw)) return [];
+  const byYear = new Map<number, LeaderboardYearlySubmissionInput>();
+
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const year = parseOptionalYear(rec['year']);
+    if (year === null) continue;
+
+    const countryCodes = sanitizeCountryCodes(rec['countryCodes']);
+    const statesByCountry = sanitizeStatesByCountry(rec['statesByCountry']);
+    const entry: LeaderboardYearlySubmissionInput = {
+      year,
+      totalDistanceKm: clampNumber(rec['totalDistanceKm'], 0, 2_000_000, false),
+      countriesCount: clampNumber(
+        Math.max(Number(rec['countriesCount']) || 0, countryCodes.length),
+        0,
+        250,
+        true,
+      ),
+      statesCount: clampNumber(rec['statesCount'], 0, 5_000, true),
+      totalVisits: clampNumber(rec['totalVisits'], 0, 5_000_000, true),
+      uniquePlaces: clampNumber(rec['uniquePlaces'], 0, 1_000_000, true),
+      totalTrips: clampNumber(rec['totalTrips'], 0, 50_000, true),
+      longestDriveKm: clampNumber(rec['longestDriveKm'], 0, 100_000, false),
+      longestWalkKm: clampNumber(rec['longestWalkKm'], 0, 2_000, false),
+      co2SavedKg: clampNumber(rec['co2SavedKg'], 0, 200_000, false),
+      flyingKm: clampNumber(rec['flyingKm'], 0, 2_000_000, false),
+      drivingKm: clampNumber(rec['drivingKm'], 0, 1_000_000, false),
+      transitKm: clampNumber(rec['transitKm'], 0, 1_000_000, false),
+      walkingKm: clampNumber(rec['walkingKm'], 0, 200_000, false),
+      cyclingKm: clampNumber(rec['cyclingKm'], 0, 200_000, false),
+      flightsCount: clampNumber(rec['flightsCount'], 0, 10_000, true),
+      topPlaceVisits: clampNumber(rec['topPlaceVisits'], 0, 500_000, true),
+      activeDays: clampNumber(rec['activeDays'], 0, 366, true),
+      tripDays: clampNumber(rec['tripDays'], 0, 366, true),
+      longestTripDays: clampNumber(rec['longestTripDays'], 0, 366, true),
+      longestTripKm: clampNumber(rec['longestTripKm'], 0, 500_000, false),
+      tripsDistanceKm: clampNumber(rec['tripsDistanceKm'], 0, 2_000_000, false),
+      topStatesCountryCode: sanitizeSingleCountryCode(
+        rec['topStatesCountryCode'],
+      ),
+      topCountryStates: clampNumber(rec['topCountryStates'], 0, 500, true),
+      statesByCountry,
+      countryCodes,
+    };
+
+    if (
+      entry.totalDistanceKm <= 0 &&
+      entry.totalVisits <= 0 &&
+      entry.countriesCount <= 0
+    ) {
+      continue;
+    }
+
+    const existing = byYear.get(year);
+    if (!existing) {
+      byYear.set(year, entry);
+      if (byYear.size >= 50) break;
+    } else {
+      const mergedCodes = Array.from(
+        new Set([...existing.countryCodes, ...entry.countryCodes]),
+      ).slice(0, 250);
+      const preferIncomingStates =
+        entry.topStatesCountryCode &&
+        (!existing.topStatesCountryCode ||
+          entry.topCountryStates >= existing.topCountryStates);
+      byYear.set(year, {
+        year,
+        totalDistanceKm: Math.max(
+          existing.totalDistanceKm,
+          entry.totalDistanceKm,
+        ),
+        countriesCount: Math.max(
+          existing.countriesCount,
+          entry.countriesCount,
+          mergedCodes.length,
+        ),
+        statesCount: Math.max(existing.statesCount, entry.statesCount),
+        totalVisits: Math.max(existing.totalVisits, entry.totalVisits),
+        uniquePlaces: Math.max(existing.uniquePlaces, entry.uniquePlaces),
+        totalTrips: Math.max(existing.totalTrips, entry.totalTrips),
+        longestDriveKm: Math.max(existing.longestDriveKm, entry.longestDriveKm),
+        longestWalkKm: Math.max(existing.longestWalkKm, entry.longestWalkKm),
+        co2SavedKg: Math.max(existing.co2SavedKg, entry.co2SavedKg),
+        flyingKm: Math.max(existing.flyingKm, entry.flyingKm),
+        drivingKm: Math.max(existing.drivingKm, entry.drivingKm),
+        transitKm: Math.max(existing.transitKm, entry.transitKm),
+        walkingKm: Math.max(existing.walkingKm, entry.walkingKm),
+        cyclingKm: Math.max(existing.cyclingKm, entry.cyclingKm),
+        flightsCount: Math.max(existing.flightsCount, entry.flightsCount),
+        topPlaceVisits: Math.max(existing.topPlaceVisits, entry.topPlaceVisits),
+        activeDays: Math.max(existing.activeDays, entry.activeDays),
+        tripDays: Math.max(existing.tripDays, entry.tripDays),
+        longestTripDays: Math.max(
+          existing.longestTripDays,
+          entry.longestTripDays,
+        ),
+        longestTripKm: Math.max(existing.longestTripKm, entry.longestTripKm),
+        tripsDistanceKm: Math.max(
+          existing.tripsDistanceKm,
+          entry.tripsDistanceKm,
+        ),
+        topStatesCountryCode: preferIncomingStates
+          ? entry.topStatesCountryCode
+          : existing.topStatesCountryCode,
+        topCountryStates: Math.max(
+          existing.topCountryStates,
+          entry.topCountryStates,
+        ),
+        statesByCountry: mergeSanitizedStatesByCountry(
+          existing.statesByCountry,
+          entry.statesByCountry,
+        ),
+        countryCodes: mergedCodes,
+      });
+    }
+  }
+
+  return Array.from(byYear.values()).sort((a, b) => b.year - a.year);
+}
+
 const VALID_SORT_KEYS = new Set<LeaderboardSortKey>([
   'distance',
   'countries',
   'states',
-  'visits',
-  'places',
   'trips',
   'co2',
 ]);
@@ -98,12 +298,27 @@ app.use((_req, res, next) => {
   next();
 });
 
-// Public Firebase web configuration for browser sign-in (safe public keys only)
-app.get('/api/auth/config', (_req, res) => {
+// Public Firebase web configuration for browser sign-in (safe public keys only).
+// Use custom authDomain only when served from mytravelrecap.com so AI Studio preview/dev
+// continues authenticating via firebaseapp.com even before production is republished.
+app.get('/api/auth/config', (req, res) => {
+  const rawHost = String(
+    req.get('x-forwarded-host') || req.get('host') || '',
+  )
+    .split(',')[0]
+    .trim()
+    .toLowerCase()
+    .replace(/:\d+$/, '');
+  const isCustomDomain =
+    rawHost === CUSTOM_AUTH_DOMAIN ||
+    rawHost === `www.${CUSTOM_AUTH_DOMAIN}`;
+
   res.setHeader('Cache-Control', 'no-store');
   res.json({
     apiKey: publicFirebaseConfig.apiKey,
-    authDomain: publicFirebaseConfig.authDomain,
+    authDomain: isCustomDomain
+      ? CUSTOM_AUTH_DOMAIN
+      : publicFirebaseConfig.authDomain,
     projectId: publicFirebaseConfig.projectId,
     storageBucket: publicFirebaseConfig.storageBucket,
     messagingSenderId: publicFirebaseConfig.messagingSenderId,
@@ -121,7 +336,7 @@ app.get('/api/maps/config', (_req, res) => {
   });
 });
 
-// Global Leaderboard — public read, optionally annotated with authenticated caller's rank and exact userId spotlight
+// Global Leaderboard — public read, optionally filtered by year and annotated with authenticated caller's rank and exact userId spotlight
 app.get('/api/leaderboard', optionalAuth, async (req: AuthRequest, res: Response) => {
   try {
     const rawSort = String(req.query['sortBy'] || 'distance').toLowerCase();
@@ -140,12 +355,16 @@ app.get('/api/leaderboard', optionalAuth, async (req: AuthRequest, res: Response
       parsedUserId <= 2147483647
         ? parsedUserId
         : null;
+    const year = parseOptionalYear(req.query['year']);
+    const country = sanitizeSingleCountryCode(req.query['country']) || null;
     const limit = clampNumber(req.query['limit'] ?? 100, 1, 200, true);
 
     const data = await getLeaderboardList({
       sortBy,
       search,
       userId,
+      year,
+      country,
       limit,
       currentUid: req.user?.uid,
     });
@@ -177,13 +396,21 @@ app.get('/api/leaderboard/user/:id', optionalAuth, async (req: AuthRequest, res:
     )
       ? (rawSort as LeaderboardSortKey)
       : 'distance';
-    const entry = await getLeaderboardEntryById(entryId, sortBy, req.user?.uid);
+    const year = parseOptionalYear(req.query['year']);
+    const country = sanitizeSingleCountryCode(req.query['country']) || null;
+    const entry = await getLeaderboardEntryById(
+      entryId,
+      sortBy,
+      req.user?.uid,
+      year,
+      country,
+    );
     res.setHeader('Cache-Control', 'no-store');
     if (!entry) {
       res.status(404).json({ error: 'Traveler not found on the leaderboard.' });
       return;
     }
-    res.json({ sortBy, entry });
+    res.json({ sortBy, year, country, entry });
   } catch (error: unknown) {
     console.error('Failed to load traveler by ID:', error);
     const message =
@@ -202,9 +429,11 @@ app.get('/api/leaderboard/me', requireAuth, async (req: AuthRequest, res: Respon
     )
       ? (rawSort as LeaderboardSortKey)
       : 'distance';
-    const entry = await getUserLeaderboardEntry(uid, sortBy);
+    const year = parseOptionalYear(req.query['year']);
+    const country = sanitizeSingleCountryCode(req.query['country']) || null;
+    const entry = await getUserLeaderboardEntry(uid, sortBy, year, country);
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ entry });
+    res.json({ year, country, entry });
   } catch (error: unknown) {
     console.error('Failed to load user leaderboard entry:', error);
     const message =
@@ -213,7 +442,7 @@ app.get('/api/leaderboard/me', requireAuth, async (req: AuthRequest, res: Respon
   }
 });
 
-// Submit / update user's highest stats only (protected by Firebase ID token)
+// Submit / update user's highest stats only (all-time + optional per-year summaries; protected by Firebase ID token)
 app.post('/api/leaderboard/submit', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const uid = req.user!.uid;
@@ -228,6 +457,8 @@ app.post('/api/leaderboard/submit', requireAuth, async (req: AuthRequest, res: R
     >;
 
     const countryCodes = sanitizeCountryCodes(body['countryCodes']);
+    const statesByCountry = sanitizeStatesByCountry(body['statesByCountry']);
+    const yearlyStats = sanitizeYearlyStats(body['yearlyStats']);
     const submission: LeaderboardSubmissionInput = {
       displayName: sanitizeDisplayName(body['displayName'], tokenName),
       totalDistanceKm: clampNumber(body['totalDistanceKm'], 0, 20_000_000, false),
@@ -244,8 +475,26 @@ app.post('/api/leaderboard/submit', requireAuth, async (req: AuthRequest, res: R
       longestDriveKm: clampNumber(body['longestDriveKm'], 0, 100_000, false),
       longestWalkKm: clampNumber(body['longestWalkKm'], 0, 2_000, false),
       co2SavedKg: clampNumber(body['co2SavedKg'], 0, 1_000_000, false),
+      flyingKm: clampNumber(body['flyingKm'], 0, 20_000_000, false),
+      drivingKm: clampNumber(body['drivingKm'], 0, 10_000_000, false),
+      transitKm: clampNumber(body['transitKm'], 0, 10_000_000, false),
+      walkingKm: clampNumber(body['walkingKm'], 0, 1_000_000, false),
+      cyclingKm: clampNumber(body['cyclingKm'], 0, 1_000_000, false),
+      flightsCount: clampNumber(body['flightsCount'], 0, 100_000, true),
+      topPlaceVisits: clampNumber(body['topPlaceVisits'], 0, 5_000_000, true),
+      activeDays: clampNumber(body['activeDays'], 0, 40_000, true),
+      tripDays: clampNumber(body['tripDays'], 0, 40_000, true),
+      longestTripDays: clampNumber(body['longestTripDays'], 0, 3_650, true),
+      longestTripKm: clampNumber(body['longestTripKm'], 0, 2_000_000, false),
+      tripsDistanceKm: clampNumber(body['tripsDistanceKm'], 0, 20_000_000, false),
+      topStatesCountryCode: sanitizeSingleCountryCode(
+        body['topStatesCountryCode'],
+      ),
+      topCountryStates: clampNumber(body['topCountryStates'], 0, 500, true),
+      statesByCountry,
       yearsSpan: clampNumber(body['yearsSpan'] ?? 1, 1, 100, true),
       countryCodes,
+      yearlyStats,
     };
 
     if (

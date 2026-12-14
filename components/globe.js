@@ -48,6 +48,14 @@ class Globe {
         this.travelPoints = [];
         this.focusPoint = null;
         this.lastOverlayTime = 0;
+        this.statesGroup = null;
+        this.showcaseMode = null;
+        this.showcaseMarkers = [];
+        this.showcaseAdmin1 = [];
+        this.showcaseCountryName = null;
+        this.holdFocusRotation = false;
+        this.viewAnimRaf = null;
+        this.defaultVisitedCountries = new Set(this.visitedCountries);
         
         // Theme colors
         this.themes = {
@@ -180,13 +188,22 @@ class Globe {
             }
         }];
 
-        // Glow filter
+        // Glow filter + spherical lens clipPath (unique per container so zoomed states stay inside a crisp circular globe)
+        const safeId = String((this.container && this.container.id) || 'globe').replace(/[^a-zA-Z0-9_-]/g, '');
+        this.sphereClipId = `globe-sphere-clip-${safeId}`;
         const defs = this.svg.append("defs");
-        const filter = defs.append("filter").attr("id", "glow");
+        const filter = defs.append("filter").attr("id", `glow-${safeId}`);
         filter.append("feGaussianBlur").attr("stdDeviation", "2").attr("result", "coloredBlur");
         const feMerge = filter.append("feMerge");
         feMerge.append("feMergeNode").attr("in", "coloredBlur");
         feMerge.append("feMergeNode").attr("in", "SourceGraphic");
+
+        defs.append("clipPath")
+            .attr("id", this.sphereClipId)
+            .append("circle")
+            .attr("cx", this.width / 2)
+            .attr("cy", this.height / 2)
+            .attr("r", this.initialScale);
 
         // Background circle/ocean
         this.oceanCircle = this.svg.append("circle")
@@ -202,7 +219,8 @@ class Globe {
 
         // Use shared world GeoJSON cache (single fetch for background + main globe)
         getWorldGeoJSON().then((data) => {
-            const worldGroup = this.svg.append("g");
+            const worldGroup = this.svg.append("g")
+                .attr("clip-path", `url(#${this.sphereClipId})`);
             this.worldData = data;
 
             // Keep ocean clean without grid lines
@@ -224,8 +242,23 @@ class Globe {
                 .attr("stroke", theme.countryStroke)
                 .attr("stroke-width", 0.38);
 
+            // Admin-1 state/province polygons layer (populated in states showcase mode)
+            this.statesGroup = worldGroup.append("g").attr("class", "globe-admin1-states");
+
+            // Crisp outer globe rim over zoomed land/states
+            this.globeRim = this.svg.append("circle")
+                .attr("fill", "none")
+                .attr("stroke", theme.oceanStroke)
+                .attr("stroke-width", "1.1")
+                .attr("cx", this.width / 2)
+                .attr("cy", this.height / 2)
+                .attr("r", this.initialScale)
+                .style("pointer-events", "none");
+
             // Latitude line (dotted) — in front of land; visible only when capturing share image (CSS .share-capture)
-            const parallelsGroup = this.svg.append("g").attr("class", "globe-parallels globe-parallels-share-only");
+            const parallelsGroup = this.svg.append("g")
+                .attr("class", "globe-parallels globe-parallels-share-only")
+                .attr("clip-path", `url(#${this.sphereClipId})`);
             this.parallels = parallelsGroup.selectAll("path")
                 .data(this.parallelsData)
                 .enter()
@@ -235,6 +268,11 @@ class Globe {
                 .attr("stroke", theme.parallel)
                 .attr("stroke-width", 0.8)
                 .attr("stroke-dasharray", "3,3");
+
+            if (this.showcaseMode) {
+                this.renderShowcaseAdmin1();
+                this.updateTheme();
+            }
 
             this.startRotation();
             this.setupDrag();
@@ -270,11 +308,198 @@ class Globe {
         this.renderOverlay(performance.now());
     }
 
-    setVisitedCountries(countriesList) {
+    setVisitedCountries(countriesList, updateDefault = true) {
         const list = Array.isArray(countriesList) ? countriesList : [];
         this.visitedCountries = new Set(list.map((c) => String(c || '').toLowerCase()).filter(Boolean));
+        if (updateDefault) {
+            this.defaultVisitedCountries = new Set(this.visitedCountries);
+        }
         if (this.countries) {
             this.updateTheme();
+        }
+    }
+
+    isFocusedCountry(countryName) {
+        if (!this.showcaseCountryName || !countryName) return false;
+        const a = String(countryName).toLowerCase();
+        const b = String(this.showcaseCountryName).toLowerCase();
+        if (a === b) return true;
+        if (window.MapPosterEngine && typeof window.MapPosterEngine.normalizeCountryName === 'function') {
+            return window.MapPosterEngine.normalizeCountryName(a) === window.MapPosterEngine.normalizeCountryName(b);
+        }
+        return false;
+    }
+
+    renderShowcaseAdmin1() {
+        if (!this.statesGroup) return;
+        const theme = this.getCurrentTheme();
+        const items = this.showcaseMode === 'states' && Array.isArray(this.showcaseAdmin1)
+            ? this.showcaseAdmin1
+            : [];
+
+        const sel = this.statesGroup
+            .selectAll("path")
+            .data(items, (d, i) => `${d.stateName || 'st'}-${i}`);
+
+        sel.exit().remove();
+
+        sel.enter()
+            .append("path")
+            .merge(sel)
+            .attr("d", (d) => this.path(d.feature))
+            .attr("fill", (d) => d.isVisited ? theme.visited : this.toRgba(theme.country, 0.92))
+            .attr("fill-opacity", (d) => d.isVisited ? 0.94 : 0.85)
+            .attr("stroke", (d) => d.isVisited ? theme.ocean : this.toRgba(theme.accent, 0.48))
+            .attr("stroke-width", (d) => d.isVisited ? 0.95 : 0.65);
+    }
+
+    animateGlobeView(targetRotation, targetScale, options = {}) {
+        if (!this.projection) return;
+        const duration = options.duration != null ? options.duration : 720;
+        const holdAfter = Boolean(options.holdAfter);
+        if (this.viewAnimRaf) {
+            cancelAnimationFrame(this.viewAnimRaf);
+            this.viewAnimRaf = null;
+        }
+        this.stopRotation();
+        this.holdFocusRotation = holdAfter;
+
+        const startRot = this.projection.rotate();
+        const endRot = targetRotation || startRot;
+        const startScale = this.projection.scale();
+        const endScale = Number.isFinite(targetScale) ? targetScale : this.initialScale;
+
+        // Shortest-path longitude wrap so the globe never spins 300 deg the wrong way
+        let dLon = endRot[0] - startRot[0];
+        while (dLon > 180) dLon -= 360;
+        while (dLon < -180) dLon += 360;
+        const wrappedEndRot = [startRot[0] + dLon, endRot[1]];
+
+        const rotInterp = d3.interpolate(startRot, wrappedEndRot);
+        const scaleInterp = d3.interpolateNumber(startScale, endScale);
+        const startTime = performance.now();
+
+        const step = (now) => {
+            const t = Math.min(1, (now - startTime) / Math.max(1, duration));
+            const eased = 1 - Math.pow(1 - t, 3);
+            this.projection.rotate(rotInterp(eased));
+            this.projection.scale(scaleInterp(eased));
+            this.redrawPaths();
+            if (t < 1) {
+                this.viewAnimRaf = requestAnimationFrame(step);
+            } else {
+                this.viewAnimRaf = null;
+                if (!holdAfter && this.autoRotateEnabled !== false) {
+                    this.startRotation();
+                }
+            }
+        };
+        this.viewAnimRaf = requestAnimationFrame(step);
+    }
+
+    /**
+     * Configures the 3D globe for the Countries or States story cards:
+     *  - null: exit showcase mode, restore normal global scale & steady rotation
+     *  - { mode: 'countries', countries, visitedCountryNames }: highlight visited countries + pins/codes on spinning globe
+     *  - { mode: 'states', country, admin1Features, states, centerLng, centerLat, spanDeg }: zoom orbital lens onto country, render Admin-1 states & state markers
+     */
+    setCollectionShowcase(config) {
+        if (!config) {
+            const wasZoomed = this.projection && Math.abs(this.projection.scale() - this.initialScale) > 1.5;
+            const wasHolding = this.holdFocusRotation;
+            this.showcaseMode = null;
+            this.showcaseMarkers = [];
+            this.showcaseAdmin1 = [];
+            this.showcaseCountryName = null;
+            this.holdFocusRotation = false;
+            if (this.defaultVisitedCountries && this.defaultVisitedCountries.size) {
+                this.visitedCountries = new Set(this.defaultVisitedCountries);
+            }
+            this.renderShowcaseAdmin1();
+            this.updateTheme();
+            if (wasZoomed) {
+                const curRot = this.projection.rotate();
+                this.animateGlobeView([curRot[0], -26], this.initialScale, { holdAfter: false, duration: 560 });
+            } else if (wasHolding && this.autoRotateEnabled !== false) {
+                this.startRotation();
+            }
+            return;
+        }
+
+        if (config.mode === 'countries') {
+            const wasZoomed = this.projection && Math.abs(this.projection.scale() - this.initialScale) > 1.5;
+            const wasHolding = this.holdFocusRotation;
+            this.showcaseMode = 'countries';
+            this.showcaseAdmin1 = [];
+            this.showcaseCountryName = null;
+            this.holdFocusRotation = false;
+            if (Array.isArray(config.visitedCountryNames)) {
+                this.visitedCountries = new Set(config.visitedCountryNames.map((n) => String(n || '').toLowerCase()).filter(Boolean));
+            }
+            this.showcaseMarkers = (Array.isArray(config.countries) ? config.countries : [])
+                .filter((c) => c && Number.isFinite(c.lat) && Number.isFinite(c.lng))
+                .map((c) => ({
+                    lat: c.lat,
+                    lng: c.lng,
+                    label: (c.code || c.name.slice(0, 3)).toUpperCase(),
+                    fullName: c.name || '',
+                    weight: c.visits || 1
+                }));
+            this.renderShowcaseAdmin1();
+            this.updateTheme();
+            if (wasZoomed) {
+                const curRot = this.projection.rotate();
+                this.animateGlobeView([curRot[0], -26], this.initialScale, { holdAfter: false, duration: 580 });
+            } else if (wasHolding && this.autoRotateEnabled !== false) {
+                this.startRotation();
+            }
+            return;
+        }
+
+        if (config.mode === 'states' && config.country) {
+            this.showcaseMode = 'states';
+            this.showcaseCountryName = config.country.name || null;
+            this.showcaseAdmin1 = Array.isArray(config.admin1Features) ? config.admin1Features : [];
+            const statesList = Array.isArray(config.states) ? config.states : (Array.isArray(config.country.states) ? config.country.states : []);
+            this.showcaseMarkers = statesList
+                .filter((s) => s && Number.isFinite(s.lat) && Number.isFinite(s.lng))
+                .map((s) => ({
+                    lat: s.lat,
+                    lng: s.lng,
+                    label: s.name || '',
+                    fullName: s.name || '',
+                    weight: s.visits || 1
+                }));
+            if (!this.showcaseMarkers.length && Number.isFinite(config.country.lat) && Number.isFinite(config.country.lng)) {
+                this.showcaseMarkers = [{
+                    lat: config.country.lat,
+                    lng: config.country.lng,
+                    label: config.country.name || '',
+                    fullName: config.country.name || '',
+                    weight: config.country.visits || 1
+                }];
+            }
+
+            this.renderShowcaseAdmin1();
+            this.updateTheme();
+
+            const centerLng = Number.isFinite(config.centerLng) ? config.centerLng : config.country.lng;
+            const centerLat = Number.isFinite(config.centerLat) ? config.centerLat : config.country.lat;
+            if (Number.isFinite(centerLng) && Number.isFinite(centerLat)) {
+                const clampedSpan = Math.max(8, Math.min(72, Number(config.spanDeg) || 28));
+                const targetScale = Math.round(Math.max(255, Math.min(540, (this.initialScale * 66) / clampedSpan)));
+                const targetRot = [-centerLng, Math.max(-62, Math.min(62, -centerLat))];
+                this.focusPoint = null;
+                if (config.skipAnimate && this.projection) {
+                    this.stopRotation();
+                    this.holdFocusRotation = true;
+                    this.projection.rotate(targetRot);
+                    this.projection.scale(targetScale);
+                    this.redrawPaths();
+                } else {
+                    this.animateGlobeView(targetRot, targetScale, { holdAfter: true, duration: 760 });
+                }
+            }
         }
     }
 
@@ -377,7 +602,9 @@ class Globe {
         ];
 
         const [globeCx, globeCy] = mapSvg(this.width * 0.5, this.height * 0.5);
-        const globeRadius = this.projection.scale() * scale;
+        const lensRadius = this.initialScale * scale;
+        const globeRadius = lensRadius;
+        const isZoomed = this.projection.scale() > this.initialScale + 2;
         const timeSec = (nowMs || 0) * 0.001;
         const theme = this.getCurrentTheme();
         const accent = theme.accent || theme.visited || '#38bdf8';
@@ -478,21 +705,35 @@ class Globe {
         };
 
         // 1. Mode-specific outer globe geometry (ALWAYS centered on exact globeCx/globeCy & scaled to globeRadius!)
-        if (mode === 'countries') {
+        if (mode === 'countries' || this.showcaseMode === 'countries') {
             for (let r = 1; r <= 2; r++) {
-                const rad = globeRadius * (1.06 + r * 0.085) + Math.sin(timeSec * 0.9 + r) * (globeRadius * 0.012);
-                ctx.strokeStyle = this.toRgba(secondary, 0.28 - r * 0.07);
-                ctx.lineWidth = r === 1 ? 1.3 : 0.9;
+                const rad = globeRadius * (1.05 + r * 0.075) + Math.sin(timeSec * 0.9 + r) * (globeRadius * 0.01);
+                ctx.strokeStyle = this.toRgba(secondary, 0.26 - r * 0.07);
+                ctx.lineWidth = r === 1 ? 1.25 : 0.85;
                 ctx.setLineDash(r === 2 ? [5, 7] : []);
                 ctx.beginPath();
                 ctx.arc(globeCx, globeCy, rad, 0, Math.PI * 2);
                 ctx.stroke();
             }
             ctx.setLineDash([]);
+        } else if (this.showcaseMode === 'states') {
+            // Subtle orbital magnification ring when zoomed onto a country's states
+            ctx.strokeStyle = this.toRgba(accent, 0.35);
+            ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            ctx.arc(globeCx, globeCy, globeRadius * 1.045, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.strokeStyle = this.toRgba(secondary, 0.22);
+            ctx.lineWidth = 0.9;
+            ctx.setLineDash([4, 6]);
+            ctx.beginPath();
+            ctx.arc(globeCx, globeCy, globeRadius * 1.1, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
         } else if (mode === 'orbit' || mode === 'atlas') {
             const rx = globeRadius * 1.18;
             const ry = globeRadius * 0.42;
-            // Exact angle alpha where the tilted ellipse crosses behind the globe's spherical silhouette (x^2 + y^2 = R^2)
             const denom = Math.max(1, rx * rx - ry * ry);
             const sinSq = Math.max(0, Math.min(1, (rx * rx - globeRadius * globeRadius) / denom));
             const alpha = Math.asin(Math.sqrt(sinSq));
@@ -501,8 +742,6 @@ class Globe {
             ctx.translate(globeCx, globeCy);
             ctx.rotate(-0.22 + Math.sin(timeSec * 0.25) * 0.04);
 
-            // Draw ONLY the front/visible portion of the orbit (-alpha -> 0 -> PI/2 -> PI -> PI + alpha);
-            // the back arc (PI + alpha -> 2*PI - alpha) is cleanly occluded behind the globe
             ctx.strokeStyle = this.toRgba(accent, 0.46);
             ctx.lineWidth = 1.45;
             ctx.setLineDash([8, 7]);
@@ -512,7 +751,6 @@ class Globe {
             ctx.stroke();
             ctx.setLineDash([]);
 
-            // Revolving satellite dot: hide smoothly whenever it passes behind the globe
             const rawOrbT = timeSec * 0.65;
             const orbT = ((rawOrbT % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
             const hiddenStart = Math.PI + alpha;
@@ -520,7 +758,6 @@ class Globe {
             if (orbT <= hiddenStart || orbT >= hiddenEnd) {
                 const ox = Math.cos(orbT) * rx;
                 const oy = Math.sin(orbT) * ry;
-                // Smooth horizon limb fade right at entry/exit behind the sphere
                 let edgeFade = 1;
                 const fadeMargin = 0.1;
                 if (orbT > hiddenStart - fadeMargin && orbT <= hiddenStart) {
@@ -542,7 +779,6 @@ class Globe {
             }
             ctx.restore();
         } else if (mode === 'meridian' || mode === 'canopy') {
-            // Subtle degree ring around globe perimeter
             const tickOuter = globeRadius * 1.07;
             const tickInner = globeRadius * 1.02;
             ctx.strokeStyle = this.toRgba(secondary, 0.32);
@@ -556,88 +792,164 @@ class Globe {
             }
         }
 
-        // 2. Geodesic flight/travel arcs pinned strictly to the 3D sphere
-        if (hasStops && (mode === 'arcs' || mode === 'corridors' || mode === 'atlas' || mode === 'orbit')) {
-            const maxArcs = Math.min(stops.length - 1, mode === 'arcs' ? 14 : 8);
-            for (let i = 1; i <= maxArcs; i++) {
-                drawSphericalArc(stops[i - 1], stops[i], i, mode === 'arcs' || mode === 'corridors' || i <= 4);
+        // Dedicated Countries / States Showcase Visualization directly on the 3D Globe
+        if (this.showcaseMode && Array.isArray(this.showcaseMarkers) && this.showcaseMarkers.length > 0) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(globeCx, globeCy, lensRadius - 1, 0, Math.PI * 2);
+            ctx.clip();
+
+            const isStates = this.showcaseMode === 'states';
+            const pinR = Math.max(2.6, globeRadius * (isStates ? 0.018 : 0.0155));
+            const maxPulseR = Math.max(11, globeRadius * (isStates ? 0.088 : 0.075));
+            const fontSize = Math.max(9.5, Math.min(12, Math.round(globeRadius * (isStates ? 0.052 : 0.048))));
+            const placedBoxes = [];
+
+            const sortedMarkers = [...this.showcaseMarkers].sort((a, b) => (b.weight || 0) - (a.weight || 0));
+
+            sortedMarkers.forEach((m, idx) => {
+                const proj = this.projectPointToSvg(m.lng, m.lat);
+                if (!proj || !proj.visible || proj.visibility <= 0.05) return;
+                const [px, py] = mapSvg(proj.x, proj.y);
+                const distFromCenter = Math.hypot(px - globeCx, py - globeCy);
+                if (distFromCenter > lensRadius - 6) return;
+
+                const edgeFade = Math.max(0, Math.min(1, (lensRadius - distFromCenter) / 22));
+                const vis = proj.visibility * edgeFade;
+
+                // Soft pulsing beacon ring
+                const phase = (timeSec * 0.48 + idx * 0.21) % 1;
+                const pulseRadius = pinR + phase * maxPulseR;
+                ctx.strokeStyle = this.toRgba(accent, (1 - phase) * 0.65 * vis);
+                ctx.lineWidth = Math.max(1.1, globeRadius * 0.007);
+                ctx.beginPath();
+                ctx.arc(px, py, pulseRadius, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // Anchor pin with crisp contrast ring so markers stay legible over accent-filled land
+                ctx.fillStyle = this.toRgba(theme.ocean, 0.88 * vis);
+                ctx.beginPath();
+                ctx.arc(px, py, pinR * 1.55, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = this.toRgba('#ffffff', 0.96 * vis);
+                ctx.beginPath();
+                ctx.arc(px, py, pinR * 0.95, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Non-overlapping micro-label for visited country code or state name
+                if (m.label && vis > 0.35 && placedBoxes.length < (isStates ? 12 : 10)) {
+                    ctx.font = `600 ${fontSize}px "JetBrains Mono", ui-monospace, monospace`;
+                    const text = m.label.length > 16 ? `${m.label.slice(0, 15)}…` : m.label;
+                    const tw = ctx.measureText(text).width;
+                    const th = fontSize + 4;
+                    const lx = px + pinR * 2 + 4;
+                    const ly = py;
+                    const box = {
+                        x1: lx - 3,
+                        y1: ly - th * 0.55,
+                        x2: lx + tw + 4,
+                        y2: ly + th * 0.55
+                    };
+                    const fitsLens = Math.hypot(box.x2 - globeCx, ly - globeCy) < lensRadius - 6;
+                    const overlaps = placedBoxes.some((b) => !(box.x2 < b.x1 || box.x1 > b.x2 || box.y2 < b.y1 || box.y1 > b.y2));
+                    if (fitsLens && !overlaps) {
+                        placedBoxes.push(box);
+                        ctx.textAlign = 'left';
+                        ctx.textBaseline = 'middle';
+                        ctx.lineWidth = 3.2;
+                        ctx.lineJoin = 'round';
+                        ctx.strokeStyle = this.toRgba(theme.ocean, 0.9 * vis);
+                        ctx.strokeText(text, lx, ly);
+                        ctx.fillStyle = this.toRgba('#ffffff', 0.96 * vis);
+                        ctx.fillText(text, lx, ly);
+                    }
+                }
+            });
+
+            ctx.restore();
+        } else {
+            // 2. Geodesic flight/travel arcs pinned strictly to the 3D sphere
+            if (hasStops && !isZoomed && (mode === 'arcs' || mode === 'corridors' || mode === 'atlas' || mode === 'orbit')) {
+                const maxArcs = Math.min(stops.length - 1, mode === 'arcs' ? 14 : 8);
+                for (let i = 1; i <= maxArcs; i++) {
+                    drawSphericalArc(stops[i - 1], stops[i], i, mode === 'arcs' || mode === 'corridors' || i <= 4);
+                }
+            }
+
+            // 3. Visited geographic points & pulsing beacons locked to exact [lng, lat] on the front hemisphere
+            if (hasStops) {
+                const pinR = Math.max(2.1, globeRadius * 0.0145);
+                const maxPulseR = Math.max(10, globeRadius * 0.095);
+
+                stops.forEach((s, idx) => {
+                    const proj = this.projectPointToSvg(s.lng, s.lat);
+                    if (!proj || !proj.visible || proj.visibility <= 0.02) return;
+                    const [px, py] = mapSvg(proj.x, proj.y);
+                    if (Math.hypot(px - globeCx, py - globeCy) > lensRadius - 4) return;
+                    const vis = proj.visibility;
+
+                    if (mode === 'beacons' || mode === 'countries' || mode === 'arcs' || mode === 'terminator') {
+                        const ringCount = mode === 'beacons' ? 2 : 1;
+                        for (let ring = 0; ring < ringCount; ring++) {
+                            const phase = (timeSec * (mode === 'beacons' ? 0.58 : 0.45) + idx * 0.23 + ring * 0.5) % 1;
+                            const pulseRadius = pinR + phase * maxPulseR * (mode === 'beacons' ? 1.15 : 0.85);
+                            ctx.strokeStyle = this.toRgba(accent, (1 - phase) * 0.62 * vis);
+                            ctx.lineWidth = Math.max(1, globeRadius * 0.007);
+                            ctx.beginPath();
+                            ctx.arc(px, py, pulseRadius, 0, Math.PI * 2);
+                            ctx.stroke();
+                        }
+                    }
+
+                    ctx.fillStyle = this.toRgba(accent, 0.26 * vis);
+                    ctx.beginPath();
+                    ctx.arc(px, py, pinR * 1.9, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = this.toRgba(accent, 0.95 * vis);
+                    ctx.beginPath();
+                    ctx.arc(px, py, pinR, 0, Math.PI * 2);
+                    ctx.fill();
+                });
             }
         }
 
-        // 3. Visited geographic points & pulsing beacons locked to exact [lng, lat] on the front hemisphere
-        if (hasStops) {
-            const pinR = Math.max(2.1, globeRadius * 0.0145);
-            const maxPulseR = Math.max(10, globeRadius * 0.095);
-
-            stops.forEach((s, idx) => {
-                const proj = this.projectPointToSvg(s.lng, s.lat);
-                if (!proj || !proj.visible || proj.visibility <= 0.02) return;
-                const [px, py] = mapSvg(proj.x, proj.y);
-                const vis = proj.visibility;
-
-                // Mode-specific pulsing rings locked right onto the city/country coordinate
-                if (mode === 'beacons' || mode === 'countries' || mode === 'arcs' || mode === 'terminator') {
-                    const ringCount = mode === 'beacons' ? 2 : 1;
-                    for (let ring = 0; ring < ringCount; ring++) {
-                        const phase = (timeSec * (mode === 'beacons' ? 0.58 : 0.45) + idx * 0.23 + ring * 0.5) % 1;
-                        const pulseRadius = pinR + phase * maxPulseR * (mode === 'beacons' ? 1.15 : 0.85);
-                        ctx.strokeStyle = this.toRgba(accent, (1 - phase) * 0.62 * vis);
-                        ctx.lineWidth = Math.max(1, globeRadius * 0.007);
-                        ctx.beginPath();
-                        ctx.arc(px, py, pulseRadius, 0, Math.PI * 2);
-                        ctx.stroke();
-                    }
-                }
-
-                // Crisp anchor pin dot on the exact Earth surface coordinate
-                ctx.fillStyle = this.toRgba(accent, 0.26 * vis);
-                ctx.beginPath();
-                ctx.arc(px, py, pinR * 1.9, 0, Math.PI * 2);
-                ctx.fill();
-
-                ctx.fillStyle = this.toRgba(accent, 0.95 * vis);
-                ctx.beginPath();
-                ctx.arc(px, py, pinR, 0, Math.PI * 2);
-                ctx.fill();
-            });
-        }
-
-        // 4. Focused coordinate target reticle (when hovering/clicking a place or country, or in focus mode)
+        // 4. Focused coordinate target reticle (when hovering/clicking a place, country, or state)
         if (this.focusPoint) {
             const fp = this.projectPointToSvg(this.focusPoint.lng, this.focusPoint.lat);
             if (fp && fp.visible && fp.visibility > 0.05) {
                 const [fx, fy] = mapSvg(fp.x, fp.y);
-                const vis = fp.visibility;
-                const pulse = (timeSec * 0.7) % 1;
-                const ringR = Math.max(6, globeRadius * 0.045);
+                if (Math.hypot(fx - globeCx, fy - globeCy) <= lensRadius - 4) {
+                    const vis = fp.visibility;
+                    const pulse = (timeSec * 0.7) % 1;
+                    const ringR = Math.max(6, globeRadius * 0.045);
 
-                // Expanding sonar ring
-                ctx.strokeStyle = this.toRgba(accent, (1 - pulse) * 0.78 * vis);
-                ctx.lineWidth = 1.6;
-                ctx.beginPath();
-                ctx.arc(fx, fy, ringR * (0.7 + pulse * 2.1), 0, Math.PI * 2);
-                ctx.stroke();
+                    ctx.strokeStyle = this.toRgba(accent, (1 - pulse) * 0.82 * vis);
+                    ctx.lineWidth = 1.6;
+                    ctx.beginPath();
+                    ctx.arc(fx, fy, ringR * (0.7 + pulse * 2.1), 0, Math.PI * 2);
+                    ctx.stroke();
 
-                // Architectural target crosshair pinned to exact city coordinate
-                const crossLen = ringR * 1.45;
-                ctx.strokeStyle = this.toRgba(accent, 0.85 * vis);
-                ctx.lineWidth = 1.25;
-                ctx.beginPath();
-                ctx.moveTo(fx - crossLen, fy);
-                ctx.lineTo(fx - ringR * 0.55, fy);
-                ctx.moveTo(fx + ringR * 0.55, fy);
-                ctx.lineTo(fx + crossLen, fy);
-                ctx.moveTo(fx, fy - crossLen);
-                ctx.lineTo(fx, fy - ringR * 0.55);
-                ctx.moveTo(fx, fy + ringR * 0.55);
-                ctx.lineTo(fx, fy + crossLen);
-                ctx.stroke();
+                    const crossLen = ringR * 1.45;
+                    ctx.strokeStyle = this.toRgba('#ffffff', 0.9 * vis);
+                    ctx.lineWidth = 1.35;
+                    ctx.beginPath();
+                    ctx.moveTo(fx - crossLen, fy);
+                    ctx.lineTo(fx - ringR * 0.55, fy);
+                    ctx.moveTo(fx + ringR * 0.55, fy);
+                    ctx.lineTo(fx + crossLen, fy);
+                    ctx.moveTo(fx, fy - crossLen);
+                    ctx.lineTo(fx, fy - ringR * 0.55);
+                    ctx.moveTo(fx, fy + ringR * 0.55);
+                    ctx.lineTo(fx, fy + crossLen);
+                    ctx.stroke();
 
-                // Center lock dot
-                ctx.fillStyle = this.toRgba(accent, 1 * vis);
-                ctx.beginPath();
-                ctx.arc(fx, fy, Math.max(3, globeRadius * 0.02), 0, Math.PI * 2);
-                ctx.fill();
+                    ctx.fillStyle = this.toRgba('#ffffff', 1 * vis);
+                    ctx.beginPath();
+                    ctx.arc(fx, fy, Math.max(3, globeRadius * 0.02), 0, Math.PI * 2);
+                    ctx.fill();
+                }
             }
         }
 
@@ -655,12 +967,18 @@ class Globe {
     updateTheme() {
         const theme = this.getCurrentTheme();
         
-        // Update ocean
+        // Update ocean & outer rim
         if (this.oceanCircle) {
             this.oceanCircle
                 .transition()
                 .duration(300)
                 .attr("fill", theme.ocean)
+                .attr("stroke", theme.oceanStroke);
+        }
+        if (this.globeRim) {
+            this.globeRim
+                .transition()
+                .duration(300)
                 .attr("stroke", theme.oceanStroke);
         }
 
@@ -671,21 +989,40 @@ class Globe {
                 .duration(300)
                 .attr("stroke", theme.parallel);
         }
+
+        const inStatesMode = this.showcaseMode === 'states';
+        const hasAdmin1 = inStatesMode && Array.isArray(this.showcaseAdmin1) && this.showcaseAdmin1.length > 0;
         
         // Update countries
         if (this.countries) {
             this.countries
                 .transition()
-                .duration(300)
+                .duration(260)
                 .attr("fill", (d) => {
                     const countryName = (d.properties && (d.properties.name || d.properties.ADMIN || d.properties.NAME)) || "";
+                    if (inStatesMode) {
+                        if (this.isFocusedCountry(countryName)) {
+                            return hasAdmin1 ? theme.country : theme.visited;
+                        }
+                        return theme.country;
+                    }
                     if (this.isCountryVisited(countryName)) {
                         return theme.visited;
                     }
                     return theme.country;
                 })
+                .attr("fill-opacity", (d) => {
+                    if (!inStatesMode) return 1;
+                    const countryName = (d.properties && (d.properties.name || d.properties.ADMIN || d.properties.NAME)) || "";
+                    return this.isFocusedCountry(countryName) ? 0.95 : 0.42;
+                })
                 .attr("stroke", theme.countryStroke);
         }
+
+        if (this.statesGroup && hasAdmin1) {
+            this.renderShowcaseAdmin1();
+        }
+
         // Update equator/tropics lines
         if (this.parallels) {
             this.parallels.transition().duration(300).attr("stroke", theme.parallel);
@@ -696,12 +1033,15 @@ class Globe {
     redrawPaths() {
         if (this.graticulePath) this.graticulePath.attr("d", this.path);
         if (this.countries) this.countries.attr("d", this.path);
+        if (this.statesGroup) {
+            this.statesGroup.selectAll("path").attr("d", (d) => this.path(d.feature));
+        }
         if (this.parallels) this.parallels.attr("d", this.path);
         this.renderOverlay(performance.now());
     }
 
     startRotation() {
-        if (this.autoRotateEnabled === false) return;
+        if (this.autoRotateEnabled === false || this.holdFocusRotation) return;
         if (this.rotationTimer) this.rotationTimer.stop();
         const startLon = this.projection ? this.projection.rotate()[0] : 0;
         let frameCount = 0;
@@ -723,28 +1063,14 @@ class Globe {
         }
     }
 
-    /** Smoothly pivot the centered globe to face a clicked city/country, lock focus beacon on it, then resume steady rotation */
+    /** Smoothly pivot the centered globe to face a clicked city/country/state, lock focus beacon on it, then resume steady rotation unless holding focus */
     focusOn(lng, lat, label = '') {
         if (!this.projection || !this.countries || !Number.isFinite(lng) || !Number.isFinite(lat)) return;
         this.focusPoint = { lng, lat, name: label || '' };
-        this.stopRotation();
-        const current = this.projection.rotate();
-        const target = [-lng, Math.max(-55, Math.min(55, -lat * 0.72))];
-        const interp = d3.interpolate(current, target);
-        const duration = 720;
-        const start = performance.now();
-        const step = (now) => {
-            const t = Math.min(1, (now - start) / duration);
-            const eased = 1 - Math.pow(1 - t, 3);
-            this.projection.rotate(interp(eased));
-            this.redrawPaths();
-            if (t < 1) {
-                requestAnimationFrame(step);
-            } else if (this.autoRotateEnabled !== false) {
-                this.startRotation();
-            }
-        };
-        requestAnimationFrame(step);
+        const inStates = this.showcaseMode === 'states';
+        const target = [-lng, Math.max(-62, Math.min(62, inStates ? -lat : -lat * 0.72))];
+        const keepScale = inStates ? this.projection.scale() : this.initialScale;
+        this.animateGlobeView(target, keepScale, { holdAfter: inStates, duration: 720 });
     }
 
     getRotation() {

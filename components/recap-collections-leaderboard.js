@@ -26,7 +26,14 @@
         lightboxDataset: null,
         lightboxObjectUrl: null,
         lightboxBlob: null,
-        lightboxFilename: 'mytravelrecap-digital-passport.png'
+        lightboxFilename: 'mytravelrecap-digital-passport.png',
+        yearlyStatsSegmentsRef: null,
+        yearlyStatsTripsLen: -1,
+        cachedYearlyStats: [],
+        activeGlobeSection: null,
+        globeShowcaseSeq: 0,
+        focusedCountryKey: null,
+        focusedStateName: null
     };
 
     function getActivePosterTheme() {
@@ -115,36 +122,75 @@
         return state.admin1GeoJSON;
     }
 
-    async function drawCountriesMapCanvas(countries) {
-        const canvas = document.getElementById('countries-world-map-canvas');
-        if (!canvas || !root.CollectionShareCards) return;
-        const seq = ++state.countriesDrawSeq;
-        const theme = getActivePosterTheme();
+    async function syncGlobeForActiveSection(forceAnimate = true) {
+        const globe = typeof root.getMainGlobe === 'function' ? root.getMainGlobe() : null;
+        if (!globe || typeof globe.setCollectionShowcase !== 'function') return;
 
-        const paint = (worldGeo) => {
-            if (seq !== state.countriesDrawSeq) return;
-            const prepared = prepareHighDpiCanvas(canvas, 1.9);
-            if (!prepared) return;
-            root.CollectionShareCards.drawHighlightedCountriesWorldMap(
-                prepared.ctx,
-                0,
-                0,
-                prepared.w,
-                prepared.h,
-                countries,
-                worldGeo,
-                theme,
-                { frameless: true, pad: 0.025, showEquator: true }
-            );
-        };
-
-        if (state.worldGeoJSON || root.countryGeoJSONCache) {
-            paint(state.worldGeoJSON || root.countryGeoJSONCache);
-        } else {
-            paint(null);
-            const loaded = await ensureWorldGeoLoaded();
-            if (loaded) paint(loaded);
+        if (!state.activeGlobeSection) {
+            globe.setCollectionShowcase(null);
+            return;
         }
+
+        const modeKey = state.selectedYear ? 'year' : 'overall';
+        const data = getActiveCountriesDataset(modeKey);
+        const countries = data.countries || [];
+
+        if (state.activeGlobeSection === 'countries') {
+            globe.setCollectionShowcase({
+                mode: 'countries',
+                countries,
+                visitedCountryNames: countries.map((c) => c.name).filter(Boolean)
+            });
+            return;
+        }
+
+        if (state.activeGlobeSection === 'states') {
+            const activeCountry = getSelectedStateCountry(modeKey);
+            if (!activeCountry) {
+                globe.setCollectionShowcase(null);
+                return;
+            }
+
+            const seq = ++state.globeShowcaseSeq;
+            const applyStatesToGlobe = (admin1Geo, skipAnimate) => {
+                if (seq !== state.globeShowcaseSeq || state.activeGlobeSection !== 'states') return;
+                const extracted = (root.CollectionShareCards && typeof root.CollectionShareCards.getCountryAdmin1FeaturesForGlobe === 'function')
+                    ? root.CollectionShareCards.getCountryAdmin1FeaturesForGlobe(activeCountry, admin1Geo)
+                    : {
+                        features: [],
+                        centerLng: activeCountry.lng,
+                        centerLat: activeCountry.lat,
+                        spanDeg: 28
+                    };
+
+                globe.setCollectionShowcase({
+                    mode: 'states',
+                    country: activeCountry,
+                    admin1Features: extracted.features,
+                    states: activeCountry.states || [],
+                    centerLng: extracted.centerLng,
+                    centerLat: extracted.centerLat,
+                    spanDeg: extracted.spanDeg,
+                    skipAnimate: Boolean(skipAnimate)
+                });
+            };
+
+            applyStatesToGlobe(state.admin1GeoJSON, !forceAnimate);
+
+            if (!state.admin1GeoJSON) {
+                const loadedAdmin1 = await ensureAdmin1GeoLoaded();
+                if (loadedAdmin1) {
+                    applyStatesToGlobe(loadedAdmin1, true);
+                }
+            }
+        }
+    }
+
+    function setActiveGlobeSection(sectionName) {
+        const next = sectionName === 'countries' || sectionName === 'states' ? sectionName : null;
+        if (next === state.activeGlobeSection) return;
+        state.activeGlobeSection = next;
+        syncGlobeForActiveSection(true);
     }
 
     function renderCountriesCardUI() {
@@ -161,14 +207,12 @@
         }
         if (subEl) {
             const period = state.selectedYear ? `in ${state.selectedYear}` : 'all-time';
-            subEl.textContent = `${pct}% of Earth highlighted ${period} · ${data.totalStates} states & regions`;
+            subEl.textContent = `${pct}% of Earth explored ${period} · ${data.totalStates} states & regions`;
         }
-
-        drawCountriesMapCanvas(countries);
 
         if (ribbonEl) {
             ribbonEl.innerHTML = '';
-            const shown = countries.slice(0, 16);
+            const shown = countries.slice(0, 18);
             shown.forEach((c, idx) => {
                 if (idx > 0) {
                     const sep = document.createElement('span');
@@ -177,9 +221,11 @@
                     sep.textContent = '·';
                     ribbonEl.appendChild(sep);
                 }
+                const cKey = c.code || c.name;
+                const isFocused = state.focusedCountryKey === cKey;
                 const wrap = document.createElement('button');
                 wrap.type = 'button';
-                wrap.className = 'collection-flag-token inline-flex items-center gap-1.5 px-1.5 py-1 transition-opacity duration-150 opacity-85 hover:opacity-100 cursor-pointer';
+                wrap.className = `collection-flag-token inline-flex items-center gap-1.5 px-1.5 py-1 transition-all duration-150 opacity-85 hover:opacity-100 cursor-pointer${isFocused ? ' is-active' : ''}`;
                 wrap.title = `${c.name} (${c.stateCount} ${c.stateCount === 1 ? 'state' : 'states'})`;
                 wrap.setAttribute('aria-label', `Focus ${c.name} on globe`);
                 wrap.appendChild(createFlagNode(c.code, 22, 15, 2));
@@ -188,18 +234,29 @@
                 codeSpan.textContent = c.code || c.name.slice(0, 3).toUpperCase();
                 wrap.appendChild(codeSpan);
                 wrap.addEventListener('click', () => {
+                    state.focusedCountryKey = cKey;
+                    ribbonEl.querySelectorAll('.collection-flag-token').forEach((el) => el.classList.remove('is-active'));
+                    wrap.classList.add('is-active');
+                    if (state.activeGlobeSection !== 'countries') {
+                        state.activeGlobeSection = 'countries';
+                        syncGlobeForActiveSection(false);
+                    }
                     if (Number.isFinite(c.lng) && Number.isFinite(c.lat) && typeof root.focusMainGlobeOn === 'function') {
                         root.focusMainGlobeOn(c.lng, c.lat, c.name);
                     }
                 });
                 ribbonEl.appendChild(wrap);
             });
-            if (countries.length > 16) {
+            if (countries.length > 18) {
                 const more = document.createElement('span');
                 more.className = 'font-atlas-mono text-[11px] poster-ink-muted pl-1.5';
-                more.textContent = `+${countries.length - 16} more`;
+                more.textContent = `+${countries.length - 18} more`;
                 ribbonEl.appendChild(more);
             }
+        }
+
+        if (state.activeGlobeSection === 'countries') {
+            syncGlobeForActiveSection(false);
         }
     }
 
@@ -216,47 +273,12 @@
         return countries[0];
     }
 
-    async function drawStatesMapCanvas(activeCountry) {
-        const canvas = document.getElementById('states-country-map-canvas');
-        if (!canvas || !root.CollectionShareCards || !activeCountry) return;
-        const seq = ++state.statesDrawSeq;
-        const theme = getActivePosterTheme();
-
-        const paint = (worldGeo, admin1Geo) => {
-            if (seq !== state.statesDrawSeq) return;
-            const prepared = prepareHighDpiCanvas(canvas, 1.55);
-            if (!prepared) return;
-            root.CollectionShareCards.drawHighlightedCountryStatesMap(
-                prepared.ctx,
-                0,
-                0,
-                prepared.w,
-                prepared.h,
-                activeCountry,
-                worldGeo,
-                admin1Geo,
-                theme,
-                { frameless: true, pad: 0.06, showLabels: true }
-            );
-        };
-
-        // Immediate render with cached GeoJSON, then refine once Admin-1 state boundaries finish loading
-        const worldGeo = state.worldGeoJSON || root.countryGeoJSONCache || (await ensureWorldGeoLoaded());
-        paint(worldGeo, state.admin1GeoJSON);
-
-        if (!state.admin1GeoJSON) {
-            const admin1Geo = await ensureAdmin1GeoLoaded();
-            if (admin1Geo) {
-                paint(worldGeo, admin1Geo);
-            }
-        }
-    }
-
     function renderStatesCardUI(focusGlobe = false) {
         const tabsEl = document.getElementById('states-card-country-tabs');
         const heroFlagSlot = document.getElementById('states-card-hero-flag');
         const titleEl = document.getElementById('states-card-country-title');
         const metaEl = document.getElementById('states-card-country-meta');
+        const stateListEl = document.getElementById('states-card-state-list');
         const captionEl = document.getElementById('states-card-highlighted-caption');
         if (!tabsEl) return;
 
@@ -264,6 +286,7 @@
         const countries = data.countries || [];
 
         tabsEl.innerHTML = '';
+        if (stateListEl) stateListEl.innerHTML = '';
 
         if (!countries.length) {
             if (heroFlagSlot) heroFlagSlot.innerHTML = '';
@@ -292,6 +315,8 @@
             btn.appendChild(labelSpan);
             btn.addEventListener('click', () => {
                 state.selectedStateCountryKey = key;
+                state.focusedStateName = null;
+                state.activeGlobeSection = 'states';
                 renderStatesCardUI(true);
             });
             tabsEl.appendChild(btn);
@@ -308,27 +333,61 @@
         }
         if (metaEl) {
             const ratio = activeCountry.totalStates
-                ? `${activeCountry.stateCount} / ${activeCountry.totalStates} states highlighted (${Math.min(100, Math.round((activeCountry.stateCount / activeCountry.totalStates) * 100))}%)`
-                : `${activeCountry.stateCount} ${activeCountry.stateCount === 1 ? 'state' : 'states'} highlighted`;
+                ? `${activeCountry.stateCount} / ${activeCountry.totalStates} states explored (${Math.min(100, Math.round((activeCountry.stateCount / activeCountry.totalStates) * 100))}%)`
+                : `${activeCountry.stateCount} ${activeCountry.stateCount === 1 ? 'state' : 'states'} explored`;
             metaEl.textContent = `${ratio} · ${activeCountry.visits.toLocaleString()} visits`;
         }
 
-        if (captionEl) {
-            const states = activeCountry.states || [];
-            if (states.length) {
-                const preview = states.slice(0, 7).map((s) => s.name).join('   ·   ');
-                captionEl.textContent = states.length > 7
-                    ? `${preview}   ·   +${states.length - 7} more`
-                    : preview;
-            } else {
-                captionEl.textContent = `${activeCountry.name} highlighted from your visits`;
+        const states = activeCountry.states || [];
+        if (stateListEl && states.length) {
+            const shownStates = states.slice(0, 14);
+            shownStates.forEach((st, idx) => {
+                if (idx > 0) {
+                    const sep = document.createElement('span');
+                    sep.className = 'poster-ink-muted opacity-35 text-xs select-none';
+                    sep.setAttribute('aria-hidden', 'true');
+                    sep.textContent = '·';
+                    stateListEl.appendChild(sep);
+                }
+                const isFocused = state.focusedStateName === st.name;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `collection-state-token font-atlas-mono text-[11px] sm:text-xs font-semibold poster-ink opacity-85 hover:opacity-100 px-1.5 py-0.5 transition-all cursor-pointer${isFocused ? ' is-active' : ''}`;
+                btn.textContent = st.name;
+                btn.title = `${st.name} (${st.visits} ${st.visits === 1 ? 'visit' : 'visits'})`;
+                btn.setAttribute('aria-label', `Pinpoint ${st.name} on the 3D globe`);
+                btn.addEventListener('click', () => {
+                    state.focusedStateName = st.name;
+                    stateListEl.querySelectorAll('.collection-state-token').forEach((el) => el.classList.remove('is-active'));
+                    btn.classList.add('is-active');
+                    if (state.activeGlobeSection !== 'states') {
+                        state.activeGlobeSection = 'states';
+                        syncGlobeForActiveSection(false);
+                    }
+                    const targetLng = Number.isFinite(st.lng) ? st.lng : activeCountry.lng;
+                    const targetLat = Number.isFinite(st.lat) ? st.lat : activeCountry.lat;
+                    if (Number.isFinite(targetLng) && Number.isFinite(targetLat) && typeof root.focusMainGlobeOn === 'function') {
+                        root.focusMainGlobeOn(targetLng, targetLat, st.name);
+                    }
+                });
+                stateListEl.appendChild(btn);
+            });
+            if (states.length > 14) {
+                const more = document.createElement('span');
+                more.className = 'font-atlas-mono text-[11px] poster-ink-muted pl-1.5';
+                more.textContent = `+${states.length - 14} more`;
+                stateListEl.appendChild(more);
             }
         }
 
-        drawStatesMapCanvas(activeCountry);
+        if (captionEl) {
+            captionEl.textContent = states.length
+                ? 'Tap any state to pinpoint it on the 3D globe'
+                : `${activeCountry.name} highlighted on the 3D globe`;
+        }
 
-        if (focusGlobe && Number.isFinite(activeCountry.lng) && Number.isFinite(activeCountry.lat) && typeof root.focusMainGlobeOn === 'function') {
-            root.focusMainGlobeOn(activeCountry.lng, activeCountry.lat, activeCountry.name);
+        if (focusGlobe || state.activeGlobeSection === 'states') {
+            syncGlobeForActiveSection(true);
         }
     }
 
@@ -580,8 +639,8 @@
         }
         if (authUserHint) {
             authUserHint.textContent = user
-                ? `Signed in as ${user.displayName || user.email}`
-                : 'Google sign-in verifies your score and keeps only your highest stats.';
+                ? `Signed in as ${user.displayName || user.email} · Saves highest all-time & per-year stats.`
+                : 'Google sign-in verifies your score and keeps only your highest all-time & per-year stats.';
         }
         if (submitBtn && submitLabel && !state.isSubmitting) {
             submitBtn.disabled = false;
@@ -648,9 +707,13 @@
             if (statusEl) {
                 statusEl.classList.remove('hidden');
                 const rankText = data.entry ? `#${data.entry.rank}` : '';
+                const yearsSaved = Number(data.yearsSaved) || 0;
+                const yearsNote = yearsSaved > 0
+                    ? ` (including ${yearsSaved} ${yearsSaved === 1 ? 'year' : 'years'})`
+                    : '';
                 statusEl.textContent = data.isNewRecord
-                    ? `Personal best saved! You are ranked ${rankText} globally.`
-                    : `Synced! Your existing higher all-time records were preserved (Rank ${rankText}).`;
+                    ? `Personal best saved${yearsNote}! You are ranked ${rankText} globally.`
+                    : `Synced${yearsNote}! Your existing higher records were preserved (Rank ${rankText}).`;
             }
         } catch (err) {
             if (errorEl) {
@@ -664,6 +727,235 @@
             renderDigitalPassportUI();
             renderLeaderboardScoreCardUI();
         }
+    }
+
+    function roundOneDecimal(val) {
+        return Math.round((Number(val) || 0) * 10) / 10;
+    }
+
+    function extractRecordMeters(recordValue) {
+        if (typeof recordValue === 'number' && Number.isFinite(recordValue)) {
+            return Math.max(0, recordValue);
+        }
+        if (recordValue && typeof recordValue === 'object' && Number.isFinite(Number(recordValue.distance))) {
+            return Math.max(0, Number(recordValue.distance));
+        }
+        return 0;
+    }
+
+    function computeCategoryDetailMetrics(segments, statsObj, advStatsObj, countriesData, tripsList) {
+        const distanceByType = (advStatsObj && advStatsObj.eco && advStatsObj.eco.distanceByType) || {};
+        const flyingKm = roundOneDecimal(distanceByType.FLYING || 0);
+        const drivingKm = roundOneDecimal(
+            (distanceByType.IN_PASSENGER_VEHICLE || 0)
+            + (distanceByType.IN_VEHICLE || 0)
+            + (distanceByType.IN_TAXI || 0)
+            + (distanceByType.MOTORCYCLING || 0)
+        );
+        const transitKm = roundOneDecimal(
+            (distanceByType.IN_TRAIN || 0)
+            + (distanceByType.IN_SUBWAY || 0)
+            + (distanceByType.IN_BUS || 0)
+            + (distanceByType.IN_TRAM || 0)
+            + (distanceByType.IN_FERRY || 0)
+        );
+        const walkingKm = roundOneDecimal((distanceByType.WALKING || 0) + (distanceByType.RUNNING || 0));
+        const cyclingKm = roundOneDecimal(distanceByType.CYCLING || 0);
+        const nonVehicleKm = walkingKm + cyclingKm;
+        const co2SavedKg = Math.round((nonVehicleKm * 150) / 1000);
+
+        let longestDriveMeters = extractRecordMeters(advStatsObj && advStatsObj.records && advStatsObj.records.longestDrive);
+        let longestWalkMeters = extractRecordMeters(advStatsObj && advStatsObj.records && advStatsObj.records.longestWalk);
+
+        const daySet = new Set();
+        const segList = Array.isArray(segments) ? segments : [];
+        for (let i = 0; i < segList.length; i++) {
+            const seg = segList[i];
+            if (!seg) continue;
+            if (typeof seg.startTime === 'string' && seg.startTime.length >= 10) {
+                daySet.add(seg.startTime.slice(0, 10));
+            } else if (seg.startTime) {
+                const d = new Date(seg.startTime);
+                if (!Number.isNaN(d.getTime())) {
+                    daySet.add(d.toISOString().slice(0, 10));
+                }
+            }
+            // Fallback scan for longest drive/walk in case advancedStats wasn't precomputed or missed taxi drives
+            if (seg.activity) {
+                const distM = Number(seg.activity.distanceMeters) || 0;
+                const rawType = (seg.activity.topCandidate && seg.activity.topCandidate.type) || '';
+                const normType = String(rawType).toUpperCase().replace(/\s+/g, '_');
+                if (distM > longestDriveMeters && (normType === 'IN_PASSENGER_VEHICLE' || normType === 'IN_VEHICLE' || normType === 'IN_TAXI')) {
+                    longestDriveMeters = distM;
+                }
+                if (distM > longestWalkMeters && (normType === 'WALKING' || normType === 'RUNNING')) {
+                    longestWalkMeters = distM;
+                }
+            }
+        }
+
+        const longestDriveKm = roundOneDecimal(longestDriveMeters / 1000);
+        const longestWalkKm = roundOneDecimal(longestWalkMeters / 1000);
+        const flightsCount = (statsObj && statsObj.transport && statsObj.transport.FLYING && Number(statsObj.transport.FLYING.count)) || 0;
+
+        let topPlaceVisits = 0;
+        const visitsMap = (statsObj && statsObj.visits) || {};
+        const visitEntries = Object.values(visitsMap);
+        for (let i = 0; i < visitEntries.length; i++) {
+            const c = Number(visitEntries[i] && visitEntries[i].count) || 0;
+            if (c > topPlaceVisits) topPlaceVisits = c;
+        }
+
+        let tripDays = 0;
+        let longestTripDays = 0;
+        let longestTripKm = 0;
+        let tripsDistanceKm = 0;
+        const tList = Array.isArray(tripsList) ? tripsList : [];
+        for (let i = 0; i < tList.length; i++) {
+            const t = tList[i];
+            if (!t) continue;
+            const days = Math.max(1, Math.round(Number(t.durationDays) || 1));
+            const distKm = Math.max(0, Number(t.totalDistanceKm) || 0);
+            tripDays += days;
+            tripsDistanceKm += distKm;
+            if (days > longestTripDays) longestTripDays = days;
+            if (distKm > longestTripKm) longestTripKm = distKm;
+        }
+
+        let topStatesCountryCode = '';
+        let topCountryStates = 0;
+        const statesByCountry = {};
+        const countries = (countriesData && Array.isArray(countriesData.countries)) ? countriesData.countries : [];
+        for (let i = 0; i < countries.length; i++) {
+            const c = countries[i];
+            if (!c) continue;
+            const stCount = Math.max(0, Math.round(Number(c.stateCount) || (Array.isArray(c.states) ? c.states.length : 0)));
+            const code = c.code ? String(c.code).trim().toUpperCase() : '';
+            if (stCount > 0 && /^[A-Z]{2}$/.test(code)) {
+                statesByCountry[code] = Math.max(statesByCountry[code] || 0, stCount);
+                if (stCount > topCountryStates) {
+                    topCountryStates = stCount;
+                    topStatesCountryCode = code;
+                }
+            }
+        }
+
+        return {
+            co2SavedKg,
+            longestDriveKm,
+            longestWalkKm,
+            flyingKm,
+            drivingKm,
+            transitKm,
+            walkingKm,
+            cyclingKm,
+            flightsCount,
+            topPlaceVisits,
+            activeDays: daySet.size,
+            tripDays,
+            longestTripDays,
+            longestTripKm: roundOneDecimal(longestTripKm),
+            tripsDistanceKm: roundOneDecimal(tripsDistanceKm),
+            topStatesCountryCode,
+            topCountryStates,
+            statesByCountry
+        };
+    }
+
+    function computeYearlyStatsPayload(allSegments, allTrips, years) {
+        if (!Array.isArray(allSegments) || !allSegments.length || !root.timelineUtils) {
+            return [];
+        }
+
+        const segmentsByYear = new Map();
+        for (let i = 0; i < allSegments.length; i++) {
+            const seg = allSegments[i];
+            if (!seg || !seg.startTime) continue;
+            const yr = new Date(seg.startTime).getFullYear();
+            if (!Number.isInteger(yr) || yr < 1995 || yr > 2100) continue;
+            let bucket = segmentsByYear.get(yr);
+            if (!bucket) {
+                bucket = [];
+                segmentsByYear.set(yr, bucket);
+            }
+            bucket.push(seg);
+        }
+
+        const yearSet = new Set();
+        if (Array.isArray(years)) {
+            years.forEach((y) => {
+                const parsed = Number.parseInt(String(y), 10);
+                if (Number.isInteger(parsed) && parsed >= 1995 && parsed <= 2100) {
+                    yearSet.add(parsed);
+                }
+            });
+        }
+        segmentsByYear.forEach((_, yr) => yearSet.add(yr));
+
+        const tripsList = Array.isArray(allTrips) ? allTrips : [];
+        const tripsByYear = new Map();
+        for (let i = 0; i < tripsList.length; i++) {
+            const t = tripsList[i];
+            if (!t) continue;
+            let yr = Number.parseInt(String(t.year ?? ''), 10);
+            if (!Number.isInteger(yr) && t.startTime) {
+                yr = new Date(t.startTime).getFullYear();
+            }
+            if (Number.isInteger(yr) && yr >= 1995 && yr <= 2100) {
+                let tBucket = tripsByYear.get(yr);
+                if (!tBucket) {
+                    tBucket = [];
+                    tripsByYear.set(yr, tBucket);
+                }
+                tBucket.push(t);
+            }
+        }
+
+        const sortedYears = Array.from(yearSet).sort((a, b) => b - a).slice(0, 50);
+        const results = [];
+
+        for (let i = 0; i < sortedYears.length; i++) {
+            const yr = sortedYears[i];
+            const yrSegs = segmentsByYear.get(yr);
+            if (!yrSegs || !yrSegs.length) continue;
+
+            const yrStats = typeof root.timelineUtils.calculateStats === 'function'
+                ? root.timelineUtils.calculateStats(yrSegs)
+                : null;
+            const yrAdvStats = typeof root.timelineUtils.calculateAdvancedStats === 'function'
+                ? root.timelineUtils.calculateAdvancedStats(yrSegs)
+                : null;
+            const yrCountriesData = enrichCountriesData(yrSegs);
+            const yrTrips = tripsByYear.get(yr) || [];
+
+            const totalDistanceKm = roundOneDecimal(((yrStats && yrStats.totalDistanceMeters) || 0) / 1000);
+            const details = computeCategoryDetailMetrics(yrSegs, yrStats, yrAdvStats, yrCountriesData, yrTrips);
+            const uniquePlaces = yrStats && yrStats.visits ? Object.keys(yrStats.visits).length : 0;
+            const totalVisits = (yrStats && yrStats.totalVisits) || 0;
+            const countryCodes = yrCountriesData.countries.map((c) => c.code).filter(Boolean);
+            const countriesCount = Math.max(
+                yrCountriesData.totalCountries,
+                yrStats && yrStats.countries ? (yrStats.countries.size || yrStats.countries.length || 0) : 0
+            );
+
+            if (totalDistanceKm <= 0 && totalVisits <= 0 && countriesCount <= 0) {
+                continue;
+            }
+
+            results.push({
+                year: yr,
+                totalDistanceKm,
+                countriesCount,
+                statesCount: yrCountriesData.totalStates,
+                totalVisits,
+                uniquePlaces,
+                totalTrips: yrTrips.length,
+                ...details,
+                countryCodes
+            });
+        }
+
+        return results;
     }
 
     function updateRecapCollections(ctx) {
@@ -690,12 +982,22 @@
             ? enrichCountriesData(state.yearSegments)
             : state.allTimeCountriesData;
 
-        const totalDistanceKm = Math.round(((allTimeStats && allTimeStats.totalDistanceMeters) || 0) / 1000 * 10) / 10;
-        const distanceByType = (allTimeAdvancedStats && allTimeAdvancedStats.eco && allTimeAdvancedStats.eco.distanceByType) || {};
-        const nonVehicleKm = (distanceByType.WALKING || 0) + (distanceByType.RUNNING || 0) + (distanceByType.CYCLING || 0);
-        const co2SavedKg = Math.round((nonVehicleKm * 150) / 1000);
-        const longestDriveKm = Math.round((((allTimeAdvancedStats && allTimeAdvancedStats.records && allTimeAdvancedStats.records.longestDrive && allTimeAdvancedStats.records.longestDrive.distance) || 0) / 1000) * 10) / 10;
-        const longestWalkKm = Math.round((((allTimeAdvancedStats && allTimeAdvancedStats.records && allTimeAdvancedStats.records.longestWalk && allTimeAdvancedStats.records.longestWalk.distance) || 0) / 1000) * 10) / 10;
+        const tripsArr = Array.isArray(allTrips) ? allTrips : [];
+        const tripsLen = tripsArr.length;
+        if (state.yearlyStatsSegmentsRef !== state.allSegments || state.yearlyStatsTripsLen !== tripsLen) {
+            state.yearlyStatsSegmentsRef = state.allSegments;
+            state.yearlyStatsTripsLen = tripsLen;
+            state.cachedYearlyStats = computeYearlyStatsPayload(state.allSegments, tripsArr, years);
+        }
+
+        const totalDistanceKm = roundOneDecimal(((allTimeStats && allTimeStats.totalDistanceMeters) || 0) / 1000);
+        const details = computeCategoryDetailMetrics(
+            state.allSegments,
+            allTimeStats,
+            allTimeAdvancedStats,
+            state.allTimeCountriesData,
+            tripsArr
+        );
         const uniquePlaces = allTimeStats && allTimeStats.visits ? Object.keys(allTimeStats.visits).length : 0;
         const countryCodes = state.allTimeCountriesData.countries.map((c) => c.code).filter(Boolean);
 
@@ -708,12 +1010,11 @@
             statesCount: state.allTimeCountriesData.totalStates,
             totalVisits: (allTimeStats && allTimeStats.totalVisits) || 0,
             uniquePlaces,
-            totalTrips: Array.isArray(allTrips) ? allTrips.length : 0,
-            longestDriveKm,
-            longestWalkKm,
-            co2SavedKg,
+            totalTrips: tripsLen,
+            ...details,
             yearsSpan: Array.isArray(years) && years.length ? years.length : 1,
-            countryCodes
+            countryCodes,
+            yearlyStats: state.cachedYearlyStats
         };
 
         renderCountriesCardUI();
@@ -803,13 +1104,8 @@
     }
 
     function refreshTheme() {
-        const data = getActiveCountriesDataset(state.selectedYear ? 'year' : 'overall');
-        if (data && data.countries && data.countries.length) {
-            drawCountriesMapCanvas(data.countries);
-            const activeCountry = getSelectedStateCountry(state.selectedYear ? 'year' : 'overall');
-            if (activeCountry) {
-                drawStatesMapCanvas(activeCountry);
-            }
+        if (state.activeGlobeSection) {
+            syncGlobeForActiveSection(false);
         }
         renderDigitalPassportUI();
         if (state.submittedEntry) {
@@ -891,6 +1187,7 @@
     root.RecapCollections = {
         update: updateRecapCollections,
         refreshTheme,
+        setActiveGlobeSection,
         setUserUploadedData: (flag) => {
             state.isUserUploadedData = Boolean(flag);
             renderLeaderboardScoreCardUI();

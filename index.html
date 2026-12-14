@@ -656,7 +656,7 @@
     <!-- Quiet Persistent Footer -->
     <div class="fixed bottom-0 left-0 right-0 z-[290] pointer-events-none">
         <p class="text-center poster-ink-muted text-xs pb-1 flex items-center justify-center gap-1.5 flex-wrap transition-colors duration-300">
-            <span class="pointer-events-auto">Built in India by
+            <span class="pointer-events-auto">Built with ❤️ by
                 <a href="https://github.com/imarinzone"
                     class="underline landing-footer-link transition-colors">@imarinzone</a>
             </span>
@@ -800,7 +800,7 @@
                             <p class="font-poster text-lg font-bold poster-accent mb-3">iOS</p>
                             <ol class="space-y-2 list-decimal list-inside">
                                 <li>Open Google Maps and tap your profile picture.</li>
-                                <li>Tap Settings, then Personal Content.</li>
+                                <li>Tap Settings, then Location &amp; Privacy.</li>
                                 <li>Under Location settings, tap Export Timeline data.</li>
                                 <li>On the share sheet, choose Save to Files.</li>
                                 <li>Upload the exported file (location-history.json) above.</li>
@@ -1066,7 +1066,7 @@
                 </div>
             </div>
 
-            <!-- CARD 10.6: Highlighted World Map — Countries Visited -->
+            <!-- CARD 10.6: 3D Globe Showcase — Countries Visited -->
             <section id="story-countries-card" class="story-section mobile-snap-card relative z-20 min-h-[82vh] flex items-center justify-center py-12 md:py-20 opacity-0 scroll-trigger" data-globe-mode="countries">
                 <div class="mobile-card-surface wrap-card wrap-card-frameless text-center max-w-5xl mx-auto px-4 w-full" data-wrap-active="true">
                     <div class="wrap-bg" aria-hidden="true">
@@ -1074,18 +1074,17 @@
                     </div>
                     <div class="wrap-card-body poster-typo-stack w-full">
                         <h3 class="story-headline kinetic-stat-display poster-hero-stat poster-anim-line font-extrabold poster-ink" style="--anim-order: 1" id="stat-countries-card-count">0 Countries</h3>
-                        <p class="poster-subject poster-lead-copy poster-accent poster-anim-line max-w-2xl mx-auto" style="--anim-order: 2" id="stat-countries-card-sub">Highlighted across the world map &amp; globe</p>
-                        <div class="w-full max-w-4xl mx-auto mt-4 sm:mt-6 poster-anim-line" style="--anim-order: 3">
-                            <canvas id="countries-world-map-canvas" class="w-full aspect-[19/10] block" aria-label="World map highlighting all visited countries"></canvas>
-                        </div>
-                        <div id="countries-card-flag-ribbon" class="flex items-center justify-center flex-wrap gap-x-1 gap-y-1 w-full max-w-3xl mx-auto mt-3 sm:mt-4 poster-anim-line" style="--anim-order: 4">
+                        <p class="poster-subject poster-lead-copy poster-accent poster-anim-line max-w-2xl mx-auto" style="--anim-order: 2" id="stat-countries-card-sub">Highlighted across the 3D globe</p>
+                        <div class="collection-globe-stage pointer-events-none" aria-hidden="true"></div>
+                        <div id="countries-card-flag-ribbon" class="flex items-center justify-center flex-wrap gap-x-1 gap-y-1 w-full max-w-3xl mx-auto mt-2 sm:mt-3 poster-anim-line" style="--anim-order: 3">
                             <!-- Clean inline country flags strip populated by JS -->
                         </div>
+                        <p class="font-atlas-mono text-[10px] sm:text-[11px] poster-ink-muted opacity-75 mt-1.5 poster-anim-line" style="--anim-order: 4">Tap any country to spin the globe</p>
                     </div>
                 </div>
             </section>
 
-            <!-- CARD 10.7: Highlighted Single-Country Map — States & Regions Visited -->
+            <!-- CARD 10.7: 3D Globe Showcase — States & Regions Visited -->
             <section id="story-states-card" class="story-section mobile-snap-card relative z-20 min-h-[82vh] flex items-center justify-center py-12 md:py-20 opacity-0 scroll-trigger" data-globe-mode="focus">
                 <div class="mobile-card-surface wrap-card wrap-card-frameless text-center max-w-5xl mx-auto px-4 w-full" data-wrap-active="true">
                     <div class="wrap-bg" aria-hidden="true">
@@ -1097,13 +1096,14 @@
                             <h3 id="states-card-country-title" class="story-headline font-poster poster-section-title font-extrabold poster-ink truncate">States Visited</h3>
                         </div>
                         <p id="states-card-country-meta" class="poster-subject poster-lead-copy poster-accent poster-anim-line max-w-2xl mx-auto mt-1" style="--anim-order: 2"></p>
-                        <div id="states-card-country-tabs" class="states-country-tabs-bar flex items-center justify-start sm:justify-center gap-1 sm:gap-2 overflow-x-auto max-w-full mt-2 poster-anim-line" style="--anim-order: 3" role="tablist" aria-label="Choose country for highlighted states map">
+                        <div id="states-card-country-tabs" class="states-country-tabs-bar flex items-center justify-start sm:justify-center gap-1 sm:gap-2 overflow-x-auto max-w-full mt-2 poster-anim-line" style="--anim-order: 3" role="tablist" aria-label="Choose country to inspect visited states on the globe">
                             <!-- Editorial underline country tabs populated by JS -->
                         </div>
-                        <div class="w-full max-w-3xl mx-auto mt-3 sm:mt-5 poster-anim-line" style="--anim-order: 4">
-                            <canvas id="states-country-map-canvas" class="w-full aspect-[16/10] block" aria-label="Focused country map highlighting visited states and regions"></canvas>
+                        <div class="collection-globe-stage collection-globe-stage-compact pointer-events-none" aria-hidden="true"></div>
+                        <div id="states-card-state-list" class="flex items-center justify-center flex-wrap gap-x-1 gap-y-1 w-full max-w-3xl mx-auto mt-2 sm:mt-3 poster-anim-line" style="--anim-order: 4">
+                            <!-- Clickable visited state tokens populated by JS -->
                         </div>
-                        <p id="states-card-highlighted-caption" class="font-atlas-mono text-[11px] sm:text-xs poster-ink-muted max-w-2xl mx-auto mt-2 sm:mt-3 truncate poster-anim-line" style="--anim-order: 5"></p>
+                        <p id="states-card-highlighted-caption" class="font-atlas-mono text-[10px] sm:text-[11px] poster-ink-muted opacity-75 max-w-2xl mx-auto mt-1.5 truncate poster-anim-line" style="--anim-order: 5"></p>
                     </div>
                 </div>
             </section>
@@ -1202,7 +1202,7 @@
                             <!-- Shown in Demo mode (only uploaded user data can be submitted) -->
                             <div id="lb-card-demo-notice" class="pt-3 sm:pt-4 border-t border-current/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
                                 <p class="text-xs poster-ink-muted leading-relaxed">
-                                    You are viewing demo data. Upload your own Google Timeline file to optionally submit your highest all-time stats to the Global Leaderboard.
+                                    You are viewing demo data. Upload your own Google Timeline file to optionally submit your highest all-time &amp; per-year stats to the Global Leaderboard.
                                 </p>
                                 <a href="/leaderboard"
                                     class="earth-action-btn inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold border whitespace-nowrap shrink-0">
@@ -1224,7 +1224,7 @@
                                     </button>
                                 </div>
                                 <p id="lb-auth-user-hint" class="text-[11px] sm:text-xs poster-ink-muted">
-                                    Only your highest aggregated totals and country flags are saved—never raw GPS coordinates.
+                                    Only your highest aggregated all-time &amp; per-year totals and country flags are saved—never raw GPS coordinates.
                                 </p>
                                 <p id="lb-submit-status" class="hidden text-xs font-semibold text-emerald-500" aria-live="polite"></p>
                                 <p id="lb-submit-error" class="hidden text-xs font-semibold text-rose-500" role="alert"></p>
@@ -1448,10 +1448,10 @@
     <script src="components/map-poster-themes.js?v=20261213g"></script>
     <script src="components/trip-explorer.js?v=20261213g"></script>
     <script src="components/qr-canvas.js?v=20261213g"></script>
-    <script src="components/collection-share-cards.js?v=20261214a"></script>
+    <script src="components/collection-share-cards.js?v=20261214g"></script>
     <script type="module" src="components/firebase-auth-client.js?v=20261213g"></script>
-    <script src="components/recap-collections-leaderboard.js?v=20261214a"></script>
-    <script src="script.js?v=20261213g"></script>
+    <script src="components/recap-collections-leaderboard.js?v=20261214f"></script>
+    <script src="script.js?v=20261214d"></script>
 </body>
 
 </html>
