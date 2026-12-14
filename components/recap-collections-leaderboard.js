@@ -134,7 +134,7 @@
                 countries,
                 worldGeo,
                 theme,
-                { radius: 18, transparentBg: true }
+                { frameless: true, pad: 0.025, showEquator: true }
             );
         };
 
@@ -161,22 +161,30 @@
         }
         if (subEl) {
             const period = state.selectedYear ? `in ${state.selectedYear}` : 'all-time';
-            subEl.textContent = `${pct}% of the world highlighted ${period} · ${data.totalStates} states & regions`;
+            subEl.textContent = `${pct}% of Earth highlighted ${period} · ${data.totalStates} states & regions`;
         }
 
         drawCountriesMapCanvas(countries);
 
         if (ribbonEl) {
             ribbonEl.innerHTML = '';
-            countries.slice(0, 18).forEach((c) => {
+            const shown = countries.slice(0, 16);
+            shown.forEach((c, idx) => {
+                if (idx > 0) {
+                    const sep = document.createElement('span');
+                    sep.className = 'poster-ink-muted opacity-35 text-xs select-none';
+                    sep.setAttribute('aria-hidden', 'true');
+                    sep.textContent = '·';
+                    ribbonEl.appendChild(sep);
+                }
                 const wrap = document.createElement('button');
                 wrap.type = 'button';
-                wrap.className = 'inline-flex items-center gap-1.5 px-2 py-1 rounded-lg transition-transform hover:scale-105 cursor-pointer';
+                wrap.className = 'collection-flag-token inline-flex items-center gap-1.5 px-1.5 py-1 transition-opacity duration-150 opacity-85 hover:opacity-100 cursor-pointer';
                 wrap.title = `${c.name} (${c.stateCount} ${c.stateCount === 1 ? 'state' : 'states'})`;
                 wrap.setAttribute('aria-label', `Focus ${c.name} on globe`);
-                wrap.appendChild(createFlagNode(c.code, 26, 17, 3));
+                wrap.appendChild(createFlagNode(c.code, 22, 15, 2));
                 const codeSpan = document.createElement('span');
-                codeSpan.className = 'font-atlas-mono text-[11px] font-semibold poster-ink';
+                codeSpan.className = 'font-atlas-mono text-[11px] font-semibold poster-ink tracking-wide';
                 codeSpan.textContent = c.code || c.name.slice(0, 3).toUpperCase();
                 wrap.appendChild(codeSpan);
                 wrap.addEventListener('click', () => {
@@ -186,10 +194,10 @@
                 });
                 ribbonEl.appendChild(wrap);
             });
-            if (countries.length > 18) {
+            if (countries.length > 16) {
                 const more = document.createElement('span');
-                more.className = 'font-atlas-mono text-xs poster-ink-muted px-1';
-                more.textContent = `+${countries.length - 18}`;
+                more.className = 'font-atlas-mono text-[11px] poster-ink-muted pl-1.5';
+                more.textContent = `+${countries.length - 16} more`;
                 ribbonEl.appendChild(more);
             }
         }
@@ -228,7 +236,7 @@
                 worldGeo,
                 admin1Geo,
                 theme,
-                { radius: 18, transparentBg: true, showLabels: true }
+                { frameless: true, pad: 0.06, showLabels: true }
             );
         };
 
@@ -275,10 +283,10 @@
             const isActive = activeCountry && key === (activeCountry.code || activeCountry.name);
             const btn = document.createElement('button');
             btn.type = 'button';
-            btn.className = `collection-country-tab inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors${isActive ? ' is-active' : ''}`;
+            btn.className = `collection-country-tab inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors${isActive ? ' is-active' : ''}`;
             btn.setAttribute('role', 'tab');
             btn.setAttribute('aria-selected', String(Boolean(isActive)));
-            btn.appendChild(createFlagNode(c.code, 20, 14, 3));
+            btn.appendChild(createFlagNode(c.code, 18, 12, 2));
             const labelSpan = document.createElement('span');
             labelSpan.textContent = `${c.name} · ${c.stateCount}`;
             btn.appendChild(labelSpan);
@@ -293,7 +301,7 @@
 
         if (heroFlagSlot) {
             heroFlagSlot.innerHTML = '';
-            heroFlagSlot.appendChild(createFlagNode(activeCountry.code, 54, 36, 6));
+            heroFlagSlot.appendChild(createFlagNode(activeCountry.code, 42, 28, 4));
         }
         if (titleEl) {
             titleEl.textContent = activeCountry.name;
@@ -301,16 +309,16 @@
         if (metaEl) {
             const ratio = activeCountry.totalStates
                 ? `${activeCountry.stateCount} / ${activeCountry.totalStates} states highlighted (${Math.min(100, Math.round((activeCountry.stateCount / activeCountry.totalStates) * 100))}%)`
-                : `${activeCountry.stateCount} ${activeCountry.stateCount === 1 ? 'state / region' : 'states & regions'} highlighted`;
-            metaEl.textContent = `${ratio} · ${activeCountry.visits} visits`;
+                : `${activeCountry.stateCount} ${activeCountry.stateCount === 1 ? 'state' : 'states'} highlighted`;
+            metaEl.textContent = `${ratio} · ${activeCountry.visits.toLocaleString()} visits`;
         }
 
         if (captionEl) {
             const states = activeCountry.states || [];
             if (states.length) {
-                const preview = states.slice(0, 7).map((s) => s.name).join(' · ');
+                const preview = states.slice(0, 7).map((s) => s.name).join('   ·   ');
                 captionEl.textContent = states.length > 7
-                    ? `${preview} · +${states.length - 7} more`
+                    ? `${preview}   ·   +${states.length - 7} more`
                     : preview;
             } else {
                 captionEl.textContent = `${activeCountry.name} highlighted from your visits`;

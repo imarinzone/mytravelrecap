@@ -195,26 +195,39 @@
     function getThemeColors(theme) {
         const t = theme || {};
         const isLight = Boolean(t.isLight || t.isDark === false);
-        const bg = t.bg || (isLight ? '#f7f4ee' : '#0b111b');
-        const accent = t.accent || t.road_motorway || (isLight ? '#b45309' : '#f59e0b');
+        const bg = t.bg || (isLight ? '#f7f4ee' : '#0a1628');
+        const gradientColor = t.gradient_color || bg;
+        const text = t.text || (isLight ? '#14181f' : '#f4f7fb');
+        const accent = t.accent || t.road_motorway || text;
         const accentSecondary = t.road_primary || t.road_secondary || accent;
-        const text = t.text && !t.isDark ? t.text : (t.text || (isLight ? '#14181f' : '#f4f7fb'));
-        const water = t.water || (isLight ? '#e8e3d9' : '#080e17');
+        const water = t.water || (isLight ? '#e8e3d9' : '#061020');
+        const parks = t.parks || (isLight ? toRgba(text, 0.08) : toRgba(text, 0.1));
+        const muted = t.muted || toRgba(text, isLight ? 0.72 : 0.76);
+        const land = isLight
+            ? toRgba(t.road_tertiary || text, 0.24)
+            : toRgba(t.road_residential || t.road_tertiary || text, 0.26);
+        const landStroke = isLight
+            ? toRgba(t.road_secondary || text, 0.34)
+            : toRgba(t.road_secondary || text, 0.38);
         return {
             bg,
+            gradientColor,
             water,
-            land: isLight ? toRgba(text, 0.09) : toRgba('#cbd5e1', 0.13),
-            landStroke: isLight ? toRgba(text, 0.22) : toRgba('#cbd5e1', 0.24),
+            parks,
+            land,
+            landStroke,
             surface: t.surface || (isLight ? 'rgba(15, 23, 42, 0.045)' : 'rgba(255, 255, 255, 0.055)'),
             surfaceStrong: isLight ? 'rgba(15, 23, 42, 0.085)' : 'rgba(255, 255, 255, 0.09)',
             border: isLight ? 'rgba(15, 23, 42, 0.16)' : 'rgba(255, 255, 255, 0.15)',
             borderSoft: isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.08)',
             text,
-            muted: t.muted || (isLight ? '#526071' : '#94a3b8'),
+            ink: text,
+            muted,
+            inkMuted: muted,
             accent,
             accentSecondary,
-            accentSoft: toRgba(accent, isLight ? 0.16 : 0.2),
-            accentGlow: toRgba(accent, isLight ? 0.34 : 0.45),
+            accentSoft: toRgba(accent, isLight ? 0.14 : 0.18),
+            accentGlow: toRgba(accent, isLight ? 0.28 : 0.36),
             isLight
         };
     }
@@ -520,46 +533,51 @@
      */
     function drawHighlightedCountriesWorldMap(ctx, x, y, w, h, countries, worldGeoJSON, theme, options = {}) {
         const colors = getThemeColors(theme);
-        const radius = options.radius != null ? options.radius : 20;
+        const frameless = options.frameless !== false;
+        const radius = frameless ? 0 : (options.radius != null ? options.radius : 20);
         const visitedList = Array.isArray(countries) ? countries : [];
         const visitedNormSet = new Set(visitedList.map((c) => normalizeGeoName(c.name)).filter(Boolean));
         const visitedCodeSet = new Set(visitedList.map((c) => (c.code || '').toUpperCase()).filter(Boolean));
 
         ctx.save();
-        roundRect(ctx, x, y, w, h, radius);
-        ctx.fillStyle = toRgba(colors.water, options.transparentBg ? 0.55 : 0.92);
-        ctx.fill();
-        ctx.clip();
-
-        // Subtle cartographic graticule lines
-        const bounds = [-172, -56, 178, 76];
-        const project = makeMercatorProjector(bounds, x, y, w, h, 0.035);
-        ctx.strokeStyle = colors.borderSoft;
-        ctx.lineWidth = Math.max(0.75, w * 0.001);
-        for (let lat = -40; lat <= 60; lat += 20) {
-            const p0 = project(-172, lat);
-            const p1 = project(178, lat);
+        if (!frameless) {
+            roundRect(ctx, x, y, w, h, radius);
+            ctx.fillStyle = toRgba(colors.water, options.transparentBg ? 0.55 : 0.92);
+            ctx.fill();
+            ctx.clip();
+        } else {
             ctx.beginPath();
-            ctx.moveTo(p0[0], p0[1]);
-            ctx.lineTo(p1[0], p1[1]);
-            ctx.stroke();
+            ctx.rect(x, y, w, h);
+            ctx.clip();
         }
-        for (let lng = -150; lng <= 150; lng += 30) {
-            const p0 = project(lng, -56);
-            const p1 = project(lng, 76);
+
+        const bounds = [-172, -56, 178, 76];
+        const pad = options.pad != null ? options.pad : (frameless ? 0.025 : 0.035);
+        const project = makeMercatorProjector(bounds, x, y, w, h, pad);
+
+        // Whisper-quiet equator hairline in frameless mode (minimal cartographic cue without boxed grid clutter)
+        if (options.showEquator !== false) {
+            const eq0 = project(-172, 0);
+            const eq1 = project(178, 0);
+            ctx.save();
+            ctx.strokeStyle = toRgba(colors.ink, colors.isLight ? 0.1 : 0.12);
+            ctx.lineWidth = Math.max(0.75, w * 0.0009);
+            ctx.setLineDash([Math.max(4, w * 0.005), Math.max(5, w * 0.007)]);
             ctx.beginPath();
-            ctx.moveTo(p0[0], p0[1]);
-            ctx.lineTo(p1[0], p1[1]);
+            ctx.moveTo(eq0[0], eq0[1]);
+            ctx.lineTo(eq1[0], eq1[1]);
             ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.restore();
         }
 
         const features = worldGeoJSON && Array.isArray(worldGeoJSON.features) ? worldGeoJSON.features : [];
         const visitedFeatures = [];
 
-        // Pass 1: Unvisited landmass silhouettes
+        // Pass 1: Unvisited landmass silhouettes in MapToPoster paper/land tones
         ctx.fillStyle = colors.land;
         ctx.strokeStyle = colors.landStroke;
-        ctx.lineWidth = Math.max(0.6, w * 0.0009);
+        ctx.lineWidth = Math.max(0.65, w * 0.00095);
         for (let i = 0; i < features.length; i++) {
             const f = features[i];
             const props = f.properties || {};
@@ -579,14 +597,13 @@
             }
         }
 
-        // Pass 2: Vividly highlight visited countries with glow + sharp border
+        // Pass 2: Visited countries in crisp MapToPoster theme accent (clean print fill, zero neon glow)
         if (visitedFeatures.length) {
             ctx.save();
-            ctx.shadowColor = colors.accentGlow;
-            ctx.shadowBlur = Math.max(8, w * 0.016);
             ctx.fillStyle = colors.accent;
-            ctx.strokeStyle = colors.isLight ? 'rgba(255,255,255,0.85)' : colors.bg;
+            ctx.strokeStyle = colors.bg;
             ctx.lineWidth = Math.max(1.0, w * 0.0014);
+            ctx.lineJoin = 'round';
             for (let i = 0; i < visitedFeatures.length; i++) {
                 ctx.beginPath();
                 traceFeaturePath(ctx, visitedFeatures[i], project, w * 0.4);
@@ -596,34 +613,36 @@
             ctx.restore();
         }
 
-        // Pass 3: Subtle glowing visit beacons for tiny island nations / city-states (e.g. Singapore)
+        // Pass 3: Refined MapToPoster coordinate pins for visited countries (ensures island/city-states are visible)
         visitedList.forEach((c) => {
             if (!Number.isFinite(c.lat) || !Number.isFinite(c.lng)) return;
             const [px, py] = project(c.lng, c.lat);
             if (px < x || px > x + w || py < y || py > y + h) return;
-            const dotR = Math.max(2.6, w * 0.0042);
+            const dotR = Math.max(2.2, w * 0.0036);
             ctx.beginPath();
             ctx.arc(px, py, dotR * 2.1, 0, Math.PI * 2);
-            ctx.fillStyle = toRgba(colors.accent, 0.28);
+            ctx.fillStyle = toRgba(colors.accent, colors.isLight ? 0.18 : 0.24);
             ctx.fill();
             ctx.beginPath();
             ctx.arc(px, py, dotR, 0, Math.PI * 2);
-            ctx.fillStyle = colors.isLight ? '#ffffff' : '#ffffff';
+            ctx.fillStyle = colors.accent;
             ctx.fill();
-            ctx.strokeStyle = colors.accent;
-            ctx.lineWidth = Math.max(1.2, dotR * 0.45);
-            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(px, py, dotR * 0.44, 0, Math.PI * 2);
+            ctx.fillStyle = colors.bg;
+            ctx.fill();
         });
 
         ctx.restore();
 
-        // Crisp outer map frame
-        ctx.save();
-        roundRect(ctx, x, y, w, h, radius);
-        ctx.strokeStyle = colors.border;
-        ctx.lineWidth = Math.max(1, w * 0.0014);
-        ctx.stroke();
-        ctx.restore();
+        if (!frameless) {
+            ctx.save();
+            roundRect(ctx, x, y, w, h, radius);
+            ctx.strokeStyle = colors.border;
+            ctx.lineWidth = Math.max(1, w * 0.0014);
+            ctx.stroke();
+            ctx.restore();
+        }
     }
 
     /**
@@ -631,7 +650,8 @@
      */
     function drawHighlightedCountryStatesMap(ctx, x, y, w, h, countryEntry, worldGeoJSON, admin1GeoJSON, theme, options = {}) {
         const colors = getThemeColors(theme);
-        const radius = options.radius != null ? options.radius : 20;
+        const frameless = options.frameless !== false;
+        const radius = frameless ? 0 : (options.radius != null ? options.radius : 20);
         const country = countryEntry || { name: '', code: '', states: [], points: [] };
         const visitedStates = Array.isArray(country.states) ? country.states : [];
         const countryCode = (country.code || '').toUpperCase();
@@ -669,7 +689,6 @@
             sourceFeats.forEach((f) => {
                 const b = computeFeatureBounds(f);
                 if (!b) return;
-                // Avoid antimeridian wrap distortion
                 if (b[2] - b[0] > 180) return;
                 if (b[0] < minLng) minLng = b[0];
                 if (b[1] < minLat) minLat = b[1];
@@ -686,7 +705,6 @@
             matchedStates.forEach(({ feature }) => {
                 const b = computeFeatureBounds(feature);
                 if (!b || b[2] - b[0] > 90) return;
-                // Only expand if within same hemisphere span (< 75 deg jump)
                 const nextMinLng = Math.min(bounds[0], b[0]);
                 const nextMaxLng = Math.max(bounds[2], b[2]);
                 if (nextMaxLng - nextMinLng < 110) {
@@ -724,26 +742,26 @@
             }
         }
 
-        const project = makeMercatorProjector(bounds, x, y, w, h, 0.085);
+        const pad = options.pad != null ? options.pad : (frameless ? 0.065 : 0.085);
+        const project = makeMercatorProjector(bounds, x, y, w, h, pad);
 
         ctx.save();
-        roundRect(ctx, x, y, w, h, radius);
-        ctx.fillStyle = toRgba(colors.water, options.transparentBg ? 0.55 : 0.92);
-        ctx.fill();
-        ctx.clip();
+        if (!frameless) {
+            roundRect(ctx, x, y, w, h, radius);
+            ctx.fillStyle = toRgba(colors.water, options.transparentBg ? 0.55 : 0.92);
+            ctx.fill();
+            ctx.clip();
+        } else {
+            ctx.beginPath();
+            ctx.rect(x, y, w, h);
+            ctx.clip();
+        }
 
-        // Soft radial vignette spotlight behind the focused country
-        const spot = ctx.createRadialGradient(x + w * 0.5, y + h * 0.5, w * 0.05, x + w * 0.5, y + h * 0.5, Math.max(w, h) * 0.6);
-        spot.addColorStop(0, toRgba(colors.accent, colors.isLight ? 0.08 : 0.1));
-        spot.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = spot;
-        ctx.fillRect(x, y, w, h);
-
-        // Subtle neighboring countries context (very muted, so the single focused country pops!)
+        // Whisper-quiet neighboring countries context (pure editorial silhouette)
         if (worldFeatures.length) {
-            ctx.fillStyle = toRgba(colors.text, colors.isLight ? 0.035 : 0.045);
-            ctx.strokeStyle = toRgba(colors.text, colors.isLight ? 0.07 : 0.07);
-            ctx.lineWidth = Math.max(0.5, w * 0.0008);
+            ctx.fillStyle = toRgba(colors.ink, colors.isLight ? 0.03 : 0.04);
+            ctx.strokeStyle = toRgba(colors.ink, colors.isLight ? 0.07 : 0.08);
+            ctx.lineWidth = Math.max(0.55, w * 0.0008);
             for (let i = 0; i < worldFeatures.length; i++) {
                 const f = worldFeatures[i];
                 if (featureMatchesCountry(f, country)) continue;
@@ -761,9 +779,10 @@
         // Base silhouette of the focused country
         if (countryFeatures.length) {
             ctx.save();
-            ctx.fillStyle = colors.isLight ? toRgba(colors.text, 0.11) : toRgba('#cbd5e1', 0.16);
-            ctx.strokeStyle = colors.isLight ? toRgba(colors.text, 0.32) : toRgba('#e2e8f0', 0.36);
+            ctx.fillStyle = colors.land;
+            ctx.strokeStyle = toRgba(colors.ink, colors.isLight ? 0.34 : 0.38);
             ctx.lineWidth = Math.max(1.2, w * 0.0018);
+            ctx.lineJoin = 'round';
             countryFeatures.forEach((f) => {
                 ctx.beginPath();
                 traceFeaturePath(ctx, f, project, w * 0.65);
@@ -776,9 +795,10 @@
         // Unvisited Admin-1 state/province polygons inside the country
         if (unmatchedStates.length) {
             ctx.save();
-            ctx.fillStyle = colors.isLight ? toRgba(colors.text, 0.085) : toRgba('#cbd5e1', 0.14);
-            ctx.strokeStyle = colors.isLight ? toRgba(colors.text, 0.24) : toRgba('#e2e8f0', 0.24);
+            ctx.fillStyle = colors.isLight ? toRgba(colors.ink, 0.075) : toRgba(colors.ink, 0.09);
+            ctx.strokeStyle = toRgba(colors.ink, colors.isLight ? 0.24 : 0.26);
             ctx.lineWidth = Math.max(0.75, w * 0.0011);
+            ctx.lineJoin = 'round';
             unmatchedStates.forEach((f) => {
                 ctx.beginPath();
                 traceFeaturePath(ctx, f, project, w * 0.65);
@@ -788,15 +808,14 @@
             ctx.restore();
         }
 
-        // Highlighted visited Admin-1 state/province polygons!
+        // Highlighted visited Admin-1 state/province polygons (crisp MapToPoster fill, clean interior hairlines)
         const labelCandidates = [];
         if (matchedStates.length) {
             ctx.save();
-            ctx.shadowColor = colors.accentGlow;
-            ctx.shadowBlur = Math.max(8, w * 0.016);
             ctx.fillStyle = colors.accent;
-            ctx.strokeStyle = colors.isLight ? '#ffffff' : colors.bg;
-            ctx.lineWidth = Math.max(1.25, w * 0.002);
+            ctx.strokeStyle = colors.bg;
+            ctx.lineWidth = Math.max(1.3, w * 0.002);
+            ctx.lineJoin = 'round';
             matchedStates.forEach(({ feature, state }) => {
                 ctx.beginPath();
                 traceFeaturePath(ctx, feature, project, w * 0.65);
@@ -817,24 +836,23 @@
             ctx.restore();
         }
 
-        // Graceful visual highlight for any visited states without an Admin-1 match (or while Admin-1 is still loading)
+        // Graceful visual highlight for any visited states without an Admin-1 match
         const unmatchedVisitedEntries = visitedStates.filter(
             (st) => !matchedStateNames.has(normalizeStateName(st.name)) && Number.isFinite(st.lat) && Number.isFinite(st.lng)
         );
         if (unmatchedVisitedEntries.length) {
             ctx.save();
-            // Clip soft radial state zones to the country silhouette when available
             if (countryFeatures.length) {
                 ctx.beginPath();
                 countryFeatures.forEach((f) => traceFeaturePath(ctx, f, project, w * 0.65));
                 ctx.clip();
             }
-            const glowR = Math.max(22, Math.min(w, h) * (matchedStates.length ? 0.075 : 0.12));
+            const glowR = Math.max(20, Math.min(w, h) * (matchedStates.length ? 0.07 : 0.11));
             unmatchedVisitedEntries.forEach((st) => {
                 const [px, py] = project(st.lng, st.lat);
                 const g = ctx.createRadialGradient(px, py, 2, px, py, glowR);
-                g.addColorStop(0, toRgba(colors.accent, 0.72));
-                g.addColorStop(0.6, toRgba(colors.accent, 0.28));
+                g.addColorStop(0, toRgba(colors.accent, 0.62));
+                g.addColorStop(0.6, toRgba(colors.accent, 0.22));
                 g.addColorStop(1, 'rgba(0,0,0,0)');
                 ctx.fillStyle = g;
                 ctx.beginPath();
@@ -845,14 +863,15 @@
 
             unmatchedVisitedEntries.forEach((st) => {
                 const [px, py] = project(st.lng, st.lat);
-                const dotR = Math.max(3.5, w * 0.006);
+                const dotR = Math.max(3.2, w * 0.0055);
                 ctx.beginPath();
                 ctx.arc(px, py, dotR, 0, Math.PI * 2);
-                ctx.fillStyle = '#ffffff';
+                ctx.fillStyle = colors.accent;
                 ctx.fill();
-                ctx.strokeStyle = colors.accent;
-                ctx.lineWidth = Math.max(1.8, dotR * 0.55);
-                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(px, py, dotR * 0.42, 0, Math.PI * 2);
+                ctx.fillStyle = colors.bg;
+                ctx.fill();
 
                 labelCandidates.push({
                     name: st.name,
@@ -863,309 +882,467 @@
             });
         }
 
-        // Clean collision-checked labels for highlighted states (max 10 so map stays readable)
+        // Editorial unboxed state labels with crisp cartographic halo (zero clunky pill boxes!)
         if (options.showLabels !== false && labelCandidates.length) {
             labelCandidates.sort((a, b) => b.priority - a.priority);
-            const fontSize = Math.max(10, Math.min(20, Math.round(w * 0.022)));
-            ctx.font = `700 ${fontSize}px "Plus Jakarta Sans", "DM Sans", sans-serif`;
+            const fontSize = Math.max(10, Math.min(20, Math.round(w * 0.021)));
+            ctx.save();
+            ctx.font = `700 ${fontSize}px "DM Sans", sans-serif`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
+            ctx.lineJoin = 'round';
 
             const placedBoxes = [];
             let placed = 0;
             for (let i = 0; i < labelCandidates.length && placed < 10; i++) {
                 const item = labelCandidates[i];
-                const labelText = truncateText(ctx, item.name, w * 0.28);
-                const tw = ctx.measureText(labelText).width + 12;
-                const th = fontSize + 8;
+                const labelText = truncateText(ctx, item.name, w * 0.26);
+                const tw = ctx.measureText(labelText).width + 8;
+                const th = fontSize + 6;
                 const bx = Math.max(x + tw / 2 + 8, Math.min(x + w - tw / 2 - 8, item.x));
                 const by = Math.max(y + th / 2 + 8, Math.min(y + h - th / 2 - 8, item.y));
 
                 const box = { l: bx - tw / 2, r: bx + tw / 2, t: by - th / 2, b: by + th / 2 };
                 const collides = placedBoxes.some(
-                    (o) => !(box.r < o.l - 4 || box.l > o.r + 4 || box.b < o.t - 3 || box.t > o.b + 3)
+                    (o) => !(box.r < o.l - 5 || box.l > o.r + 5 || box.b < o.t - 4 || box.t > o.b + 4)
                 );
                 if (collides) continue;
                 placedBoxes.push(box);
                 placed++;
 
-                roundRect(ctx, box.l, box.t, tw, th, 6);
-                ctx.fillStyle = colors.isLight ? 'rgba(255, 255, 255, 0.88)' : 'rgba(8, 14, 24, 0.82)';
-                ctx.fill();
-                ctx.strokeStyle = toRgba(colors.accent, 0.55);
-                ctx.lineWidth = 1;
-                ctx.stroke();
+                ctx.strokeStyle = toRgba(colors.bg, 0.92);
+                ctx.lineWidth = Math.max(3.5, fontSize * 0.28);
+                ctx.strokeText(labelText, bx, by);
+                ctx.fillStyle = colors.ink;
+                ctx.fillText(labelText, bx, by);
+            }
+            ctx.restore();
+        }
 
-                ctx.fillStyle = colors.isLight ? '#111827' : '#f8fafc';
-                ctx.fillText(labelText, bx, by + 0.5);
+        ctx.restore();
+
+        if (!frameless) {
+            ctx.save();
+            roundRect(ctx, x, y, w, h, radius);
+            ctx.strokeStyle = colors.border;
+            ctx.lineWidth = Math.max(1, w * 0.0014);
+            ctx.stroke();
+            ctx.restore();
+        }
+    }
+
+    // ---------- 9:16 SHAREABLE POSTER HELPERS (Exact MapToPoster Editorial Language) ----------
+
+    function wrapPosterLines(ctx, text, maxWidth, maxLines = 2) {
+        const clean = String(text || '').replace(/\s+/g, ' ').trim();
+        if (!clean) return [];
+        const words = clean.split(' ');
+        const lines = [];
+        let current = '';
+        for (let i = 0; i < words.length; i++) {
+            const word = words[i];
+            const candidate = current ? `${current} ${word}` : word;
+            if (ctx.measureText(candidate).width <= maxWidth || !current) {
+                current = candidate;
+            } else {
+                lines.push(current);
+                current = word;
+                if (lines.length === maxLines - 1) {
+                    lines.push(truncateText(ctx, words.slice(i).join(' '), maxWidth));
+                    return lines;
+                }
             }
         }
-
-        ctx.restore();
-
-        // Crisp outer map frame
-        ctx.save();
-        roundRect(ctx, x, y, w, h, radius);
-        ctx.strokeStyle = colors.border;
-        ctx.lineWidth = Math.max(1, w * 0.0014);
-        ctx.stroke();
-        ctx.restore();
+        if (current) lines.push(truncateText(ctx, current, maxWidth));
+        return lines.slice(0, maxLines);
     }
 
-    // ---------- 9:16 SHAREABLE POSTER RENDERERS ----------
-
-    function drawSubtleCartographicBackdrop(ctx, W, H, colors) {
-        ctx.fillStyle = colors.bg;
-        ctx.fillRect(0, 0, W, H);
-
-        const grad = ctx.createRadialGradient(W * 0.5, H * 0.16, 40, W * 0.5, H * 0.42, H * 0.72);
-        grad.addColorStop(0, colors.accentSoft);
-        grad.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, W, H);
-
-        ctx.save();
-        ctx.strokeStyle = colors.borderSoft;
-        ctx.lineWidth = 1;
-        for (let gx = 108; gx < W; gx += 180) {
-            ctx.beginPath();
-            ctx.moveTo(gx, 48);
-            ctx.lineTo(gx, H - 48);
-            ctx.stroke();
+    function drawEditorialFadeGradients(ctx, W, H, colors, topRatio = 0.25, bottomRatio = 0.34) {
+        const fadeHex = colors.gradientColor || colors.bg;
+        if (root.MapPosterEngine && typeof root.MapPosterEngine.drawPosterFadeGradients === 'function') {
+            root.MapPosterEngine.drawPosterFadeGradients(ctx, fadeHex, W, H, topRatio, bottomRatio);
+            return;
         }
-        for (let gy = 160; gy < H; gy += 200) {
-            ctx.beginPath();
-            ctx.moveTo(48, gy);
-            ctx.lineTo(W - 48, gy);
-            ctx.stroke();
-        }
-        roundRect(ctx, 36, 36, W - 72, H - 72, 30);
-        ctx.strokeStyle = colors.border;
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-        ctx.restore();
+        const topH = Math.round(H * topRatio);
+        const topGrad = ctx.createLinearGradient(0, 0, 0, topH);
+        topGrad.addColorStop(0, toRgba(fadeHex, 1));
+        topGrad.addColorStop(0.55, toRgba(fadeHex, 0.72));
+        topGrad.addColorStop(1, toRgba(fadeHex, 0));
+        ctx.fillStyle = topGrad;
+        ctx.fillRect(0, 0, W, topH);
+
+        const bottomH = Math.round(H * bottomRatio);
+        const botGrad = ctx.createLinearGradient(0, H - bottomH, 0, H);
+        botGrad.addColorStop(0, toRgba(fadeHex, 0));
+        botGrad.addColorStop(0.42, toRgba(fadeHex, 0.78));
+        botGrad.addColorStop(0.85, toRgba(fadeHex, 0.98));
+        botGrad.addColorStop(1, toRgba(fadeHex, 1));
+        ctx.fillStyle = botGrad;
+        ctx.fillRect(0, H - bottomH, W, bottomH);
     }
 
-    function drawFooterBrand(ctx, W, H, colors, subtitleText) {
+    function drawPosterCenteredLines(ctx, lines, startY, lineHeight, font, color, centerX, isLight) {
+        const shadowCol = isLight ? 'rgba(255, 255, 255, 0.55)' : 'rgba(0, 0, 0, 0.36)';
         ctx.save();
-        ctx.strokeStyle = colors.borderSoft;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(76, H - 122);
-        ctx.lineTo(W - 76, H - 122);
-        ctx.stroke();
-
-        ctx.fillStyle = colors.text;
-        ctx.font = '700 24px "Plus Jakarta Sans", "DM Sans", sans-serif';
-        ctx.textAlign = 'left';
+        ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('My Travel Recap', 76, H - 82);
+        ctx.font = font;
+        ctx.fillStyle = color;
+        ctx.shadowColor = shadowCol;
+        ctx.shadowBlur = isLight ? 8 : 14;
+        ctx.shadowOffsetY = isLight ? 1 : 3;
+        lines.forEach((ln, idx) => {
+            ctx.fillText(ln, centerX, startY + idx * lineHeight);
+        });
+        ctx.restore();
+        return startY + lines.length * lineHeight;
+    }
 
-        ctx.fillStyle = colors.muted;
-        ctx.font = '500 20px "JetBrains Mono", monospace';
-        ctx.textAlign = 'right';
-        ctx.fillText(subtitleText || 'mytravelrecap', W - 76, H - 82);
+    function drawPosterHairlineRule(ctx, W, y, colors) {
+        const half = Math.round(W * 0.13);
+        ctx.save();
+        ctx.strokeStyle = toRgba(colors.ink, 0.34);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(W * 0.5 - half, y);
+        ctx.lineTo(W * 0.5 + half, y);
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    function drawPosterWordmarkFooter(ctx, W, H, colors) {
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = colors.inkMuted;
+        ctx.font = '600 24px "JetBrains Mono", monospace';
+        ctx.fillText('MYTRAVELRECAP.COM', W * 0.5, H - 105);
+        ctx.restore();
+    }
+
+    function drawSoftBandEdgeBlends(ctx, W, bandTop, bandH, bgHex) {
+        const edgeH = 90;
+        ctx.save();
+        const topBlend = ctx.createLinearGradient(0, bandTop, 0, bandTop + edgeH);
+        topBlend.addColorStop(0, toRgba(bgHex, 1));
+        topBlend.addColorStop(1, toRgba(bgHex, 0));
+        ctx.fillStyle = topBlend;
+        ctx.fillRect(0, bandTop, W, edgeH);
+
+        const botBlend = ctx.createLinearGradient(0, bandTop + bandH - edgeH, 0, bandTop + bandH);
+        botBlend.addColorStop(0, toRgba(bgHex, 0));
+        botBlend.addColorStop(1, toRgba(bgHex, 1));
+        ctx.fillStyle = botBlend;
+        ctx.fillRect(0, bandTop + bandH - edgeH, W, edgeH);
         ctx.restore();
     }
 
     /**
-     * 1. COUNTRIES VISITED SHAREABLE CARD (9:16)
-     * Highlighted World Map hero + count + world % progress + compact horizontal flag strip (NO list).
+     * 1. COUNTRIES VISITED SHAREABLE POSTER (9:16)
+     * Uses the exact MapToPoster editorial design language of all other story posters:
+     * pure theme background, frameless edge-to-edge highlighted world map in the center band,
+     * signature vertical fades, centered Bricolage Grotesque + DM Sans + JetBrains Mono typography,
+     * quiet centered flag strip, and MYTRAVELRECAP.COM footer.
      */
     function drawCountriesVisitedCard(ctx, W, H, dataset, theme, geoData = {}) {
         const colors = getThemeColors(theme);
-        drawSubtleCartographicBackdrop(ctx, W, H, colors);
-
         const countries = Array.isArray(dataset.countries) ? dataset.countries : [];
         const total = countries.length;
         const pctWorld = Math.min(100, (total / WORLD_COUNTRIES_TOTAL) * 100);
         const periodLabel = dataset.periodLabel || 'All-Time Record';
-
-        ctx.save();
-        ctx.fillStyle = colors.accent;
-        ctx.font = '700 22px "JetBrains Mono", monospace';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'top';
-        ctx.fillText(periodLabel.toUpperCase(), 76, 86);
-
-        ctx.fillStyle = colors.muted;
-        ctx.font = '600 20px "JetBrains Mono", monospace';
-        ctx.textAlign = 'right';
-        ctx.fillText(`${pctWorld.toFixed(1)}% OF WORLD`, W - 76, 88);
-
-        ctx.fillStyle = colors.text;
-        ctx.font = '800 116px "Plus Jakarta Sans", sans-serif';
-        ctx.textAlign = 'left';
-        ctx.fillText(String(total), 72, 128);
-
-        const numWidth = ctx.measureText(String(total)).width;
-        ctx.fillStyle = colors.text;
-        ctx.font = '700 44px "Plus Jakarta Sans", sans-serif';
-        ctx.fillText(total === 1 ? 'Country' : 'Countries', 72 + numWidth + 24, 150);
-        ctx.fillStyle = colors.muted;
-        ctx.font = '500 32px "DM Sans", sans-serif';
-        ctx.fillText('Highlighted on Earth', 72 + numWidth + 24, 204);
-
-        // World coverage bar
-        const barX = 76;
-        const barY = 282;
-        const barW = W - 152;
-        const barH = 12;
-        roundRect(ctx, barX, barY, barW, barH, 6);
-        ctx.fillStyle = colors.surfaceStrong;
-        ctx.fill();
-        roundRect(ctx, barX, barY, Math.min(barW, Math.max(24, (barW * Math.max(1.5, pctWorld)) / 100)), barH, 6);
-        ctx.fillStyle = colors.accent;
-        ctx.fill();
-
         const totalStates = countries.reduce((sum, c) => sum + (c.stateCount || 0), 0);
         const distanceKm = Math.round(dataset.totalDistanceKm || 0).toLocaleString();
-        ctx.fillStyle = colors.muted;
-        ctx.font = '500 22px "JetBrains Mono", monospace';
-        ctx.fillText(`${total} countries  ·  ${totalStates} states/regions  ·  ${distanceKm} km`, 76, 314);
+        const maxTextW = W - 120;
 
-        // Hero Highlighted World Map
-        const mapX = 72;
-        const mapY = 382;
-        const mapW = W - 144;
-        const mapH = 980;
+        // 1. Clean MapToPoster theme canvas (zero gridlines, zero boxed border)
+        ctx.fillStyle = colors.bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // 2. Centered frameless Highlighted World Map band
+        const bandTop = 470;
+        const bandH = 810;
         const worldGeo = geoData.worldGeoJSON || worldGeoJSONCache || root.countryGeoJSONCache || null;
-        drawHighlightedCountriesWorldMap(ctx, mapX, mapY, mapW, mapH, countries, worldGeo, theme, { radius: 26 });
-
-        // Compact Flag Ribbon below the highlighted world map (pure flags, not a list)
-        const ribbonTop = mapY + mapH + 44;
-        ctx.fillStyle = colors.muted;
-        ctx.font = '600 18px "JetBrains Mono", monospace';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'top';
-        ctx.fillText('STAMPED FLAGS', 76, ribbonTop);
-
-        const maxFlags = 20;
-        const shownFlags = countries.slice(0, maxFlags);
-        const overflow = Math.max(0, countries.length - shownFlags.length);
-        const flagW = 72;
-        const flagH = 48;
-        const gap = 14;
-        const colsPerRow = Math.floor((W - 152 + gap) / (flagW + gap));
-        let fx = 76;
-        let fy = ribbonTop + 36;
-        shownFlags.forEach((c, idx) => {
-            const col = idx % colsPerRow;
-            const row = Math.floor(idx / colsPerRow);
-            if (row >= 3) return;
-            fx = 76 + col * (flagW + gap);
-            fy = ribbonTop + 36 + row * (flagH + gap);
-            drawFlagSafe(ctx, c.code, fx, fy, flagW, flagH, 7);
+        drawHighlightedCountriesWorldMap(ctx, 20, bandTop + 30, W - 40, bandH - 60, countries, worldGeo, theme, {
+            frameless: true,
+            pad: 0.02,
+            showEquator: true
         });
-        if (overflow > 0) {
-            ctx.fillStyle = colors.accent;
-            ctx.font = '700 22px "JetBrains Mono", monospace';
-            ctx.textAlign = 'right';
-            ctx.fillText(`+${overflow} MORE`, W - 76, ribbonTop);
+        drawSoftBandEdgeBlends(ctx, W, bandTop, bandH, colors.bg);
+
+        // 3. Signature MapToPoster top & bottom vertical fade gradients
+        drawEditorialFadeGradients(ctx, W, H, colors, 0.25, 0.34);
+
+        // 4. TOP HERO TYPOGRAPHY (identical rhythm to drawExactLiveWebsiteCardShare)
+        drawPosterCenteredLines(
+            ctx,
+            [periodLabel.toUpperCase()],
+            156,
+            40,
+            '700 28px "JetBrains Mono", monospace',
+            colors.accent,
+            W * 0.5,
+            colors.isLight
+        );
+
+        const heroText = `${total} ${total === 1 ? 'Country' : 'Countries'}`;
+        const heroSize = heroText.length > 12 ? 114 : 136;
+        ctx.font = `800 ${heroSize}px "Bricolage Grotesque", "DM Sans", sans-serif`;
+        const heroLines = wrapPosterLines(ctx, heroText, maxTextW, 2);
+        const afterHeroY = drawPosterCenteredLines(
+            ctx,
+            heroLines,
+            heroLines.length > 1 ? 245 : 284,
+            heroSize * 1.04,
+            ctx.font,
+            colors.ink,
+            W * 0.5,
+            colors.isLight
+        );
+
+        drawPosterCenteredLines(
+            ctx,
+            [`${pctWorld.toFixed(1)}% of the world highlighted`],
+            Math.min(410, afterHeroY + 20),
+            50,
+            '600 40px "DM Sans", sans-serif',
+            colors.accent,
+            W * 0.5,
+            colors.isLight
+        );
+
+        // 5. BOTTOM EDITORIAL FOOTER (below map band)
+        drawPosterHairlineRule(ctx, W, 1320, colors);
+
+        const primaryLine = totalStates > 0
+            ? `${totalStates.toLocaleString()} ${totalStates === 1 ? 'state & region' : 'states & regions'} mapped`
+            : `${total} / ${WORLD_COUNTRIES_TOTAL} nations on Earth`;
+        ctx.font = '700 42px "Bricolage Grotesque", "DM Sans", sans-serif';
+        const afterMainY = drawPosterCenteredLines(
+            ctx,
+            wrapPosterLines(ctx, primaryLine, maxTextW, 2),
+            1388,
+            52,
+            ctx.font,
+            colors.accent,
+            W * 0.5,
+            colors.isLight
+        );
+
+        const subLine = dataset.totalDistanceKm > 0
+            ? `${distanceKm} km traveled across ${total} ${total === 1 ? 'country' : 'countries'}`
+            : `Every visited country highlighted on Earth`;
+        ctx.font = '500 31px "DM Sans", sans-serif';
+        const afterSubY = drawPosterCenteredLines(
+            ctx,
+            wrapPosterLines(ctx, subLine, maxTextW - 30, 2),
+            afterMainY + 12,
+            40,
+            ctx.font,
+            colors.inkMuted,
+            W * 0.5,
+            colors.isLight
+        );
+
+        // Quiet centered flag strip (clean, unboxed, up to 2 balanced rows)
+        const shownFlags = countries.slice(0, 16);
+        const overflow = Math.max(0, countries.length - shownFlags.length);
+        if (shownFlags.length > 0) {
+            const flagW = 54;
+            const flagH = 36;
+            const gapX = 16;
+            const gapY = 16;
+            const perRow = Math.min(8, shownFlags.length);
+            const rows = [];
+            for (let i = 0; i < shownFlags.length; i += perRow) {
+                rows.push(shownFlags.slice(i, i + perRow));
+            }
+            const startY = Math.min(1615, afterSubY + 34);
+            rows.slice(0, 2).forEach((rowItems, rowIdx) => {
+                const isLastRow = rowIdx === Math.min(rows.length, 2) - 1;
+                const extraW = isLastRow && overflow > 0 ? 74 : 0;
+                const rowW = rowItems.length * flagW + Math.max(0, rowItems.length - 1) * gapX + extraW;
+                let fx = Math.round((W - rowW) / 2);
+                const fy = startY + rowIdx * (flagH + gapY);
+                rowItems.forEach((c) => {
+                    drawFlagSafe(ctx, c.code, fx, fy, flagW, flagH, 5);
+                    ctx.save();
+                    roundRect(ctx, fx, fy, flagW, flagH, 5);
+                    ctx.strokeStyle = toRgba(colors.ink, 0.16);
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                    ctx.restore();
+                    fx += flagW + gapX;
+                });
+                if (isLastRow && overflow > 0) {
+                    ctx.save();
+                    ctx.fillStyle = colors.inkMuted;
+                    ctx.font = '600 22px "JetBrains Mono", monospace';
+                    ctx.textAlign = 'left';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(`+${overflow}`, fx + 4, fy + flagH / 2);
+                    ctx.restore();
+                }
+            });
         }
 
-        ctx.restore();
-        drawFooterBrand(ctx, W, H, colors, `${total} / ${WORLD_COUNTRIES_TOTAL} COUNTRIES`);
+        // 6. Bottom branding wordmark — identical to every other 9:16 poster
+        drawPosterWordmarkFooter(ctx, W, H, colors);
     }
 
     /**
-     * 2. STATES / REGIONS VISITED CARD FOR A SINGLE COUNTRY (9:16)
-     * Large country flag + Focused Single-Country Map with visited states highlighted (NO list).
+     * 2. STATES / REGIONS VISITED POSTER FOR A SINGLE COUNTRY (9:16)
+     * Uses the exact MapToPoster editorial design language of all other story posters:
+     * pure theme background, frameless zoomed single-country highlighted states map,
+     * signature vertical fades, centered flag + country hero typography, dot-separated mono state tokens,
+     * and MYTRAVELRECAP.COM footer.
      */
     function drawStatesVisitedCard(ctx, W, H, countryEntry, dataset, theme, geoData = {}) {
         const colors = getThemeColors(theme);
-        drawSubtleCartographicBackdrop(ctx, W, H, colors);
-
         const country = countryEntry || { name: 'Country', code: '', states: [], visits: 0, totalStates: null };
         const states = Array.isArray(country.states) ? country.states : [];
         const periodLabel = dataset.periodLabel || 'All-Time Record';
+        const knownTotal = country.totalStates || null;
+        const countStr = knownTotal ? `${states.length} / ${knownTotal}` : String(states.length);
+        const maxTextW = W - 120;
 
+        // 1. Clean MapToPoster theme canvas
+        ctx.fillStyle = colors.bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // 2. Centered frameless Single-Country Highlighted States Map band
+        const bandTop = 465;
+        const bandH = 825;
+        const worldGeo = geoData.worldGeoJSON || worldGeoJSONCache || root.countryGeoJSONCache || null;
+        const admin1Geo = geoData.admin1GeoJSON || admin1GeoJSONCache || null;
+        drawHighlightedCountryStatesMap(ctx, 40, bandTop + 25, W - 80, bandH - 50, country, worldGeo, admin1Geo, theme, {
+            frameless: true,
+            pad: 0.06,
+            showLabels: true
+        });
+        drawSoftBandEdgeBlends(ctx, W, bandTop, bandH, colors.bg);
+
+        // 3. Signature MapToPoster top & bottom vertical fade gradients
+        drawEditorialFadeGradients(ctx, W, H, colors, 0.25, 0.34);
+
+        // 4. TOP HERO TYPOGRAPHY (Kicker + Centered Flag & Country Title + Highlighted State Count)
+        drawPosterCenteredLines(
+            ctx,
+            [`${periodLabel.toUpperCase()}  ·  STATES & REGIONS`],
+            148,
+            38,
+            '700 26px "JetBrains Mono", monospace',
+            colors.accent,
+            W * 0.5,
+            colors.isLight
+        );
+
+        // Flag + Country Name lockup centered cleanly on one editorial hero line
+        const countryTitle = country.name || 'Country';
+        const flagW = 74;
+        const flagH = 49;
+        const flagGap = 24;
+        let titleSize = countryTitle.length > 16 ? 68 : (countryTitle.length > 11 ? 82 : 96);
         ctx.save();
-        ctx.fillStyle = colors.accent;
-        ctx.font = '700 22px "JetBrains Mono", monospace';
+        ctx.font = `800 ${titleSize}px "Bricolage Grotesque", "DM Sans", sans-serif`;
+        while (titleSize > 48 && ctx.measureText(countryTitle).width + flagW + flagGap > maxTextW) {
+            titleSize -= 4;
+            ctx.font = `800 ${titleSize}px "Bricolage Grotesque", "DM Sans", sans-serif`;
+        }
+        const displayTitle = truncateText(ctx, countryTitle, maxTextW - flagW - flagGap);
+        const titleW = ctx.measureText(displayTitle).width;
+        const lockupW = flagW + flagGap + titleW;
+        const lockupLeft = Math.round((W - lockupW) / 2);
+        const heroCenterY = 264;
+
+        drawFlagSafe(ctx, country.code, lockupLeft, Math.round(heroCenterY - flagH / 2), flagW, flagH, 7);
+        roundRect(ctx, lockupLeft, Math.round(heroCenterY - flagH / 2), flagW, flagH, 7);
+        ctx.strokeStyle = toRgba(colors.ink, 0.18);
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+
         ctx.textAlign = 'left';
-        ctx.textBaseline = 'top';
-        ctx.fillText(`COUNTRY FOOTPRINT · ${periodLabel.toUpperCase()}`, 76, 86);
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = colors.ink;
+        ctx.shadowColor = colors.isLight ? 'rgba(255, 255, 255, 0.55)' : 'rgba(0, 0, 0, 0.36)';
+        ctx.shadowBlur = colors.isLight ? 8 : 14;
+        ctx.shadowOffsetY = colors.isLight ? 1 : 3;
+        ctx.fillText(displayTitle, lockupLeft + flagW + flagGap, heroCenterY + 2);
+        ctx.restore();
 
-        // Large hero flag + Country Name
-        const flagW = 148;
-        const flagH = 98;
-        drawFlagSafe(ctx, country.code, 76, 136, flagW, flagH, 12);
+        // Highlighted state count subtitle
+        const stateCountLine = `${countStr} ${states.length === 1 ? 'state' : 'states'} highlighted`;
+        drawPosterCenteredLines(
+            ctx,
+            [stateCountLine],
+            368,
+            52,
+            '700 46px "DM Sans", sans-serif',
+            colors.accent,
+            W * 0.5,
+            colors.isLight
+        );
 
-        const titleX = 76 + flagW + 28;
-        const maxTitleW = W - titleX - 76;
-        ctx.fillStyle = colors.text;
-        ctx.font = '800 54px "Plus Jakarta Sans", sans-serif';
-        ctx.fillText(truncateText(ctx, country.name, maxTitleW), titleX, 136);
+        // 5. BOTTOM EDITORIAL FOOTER (below map band)
+        drawPosterHairlineRule(ctx, W, 1325, colors);
+
+        const primaryFoot = knownTotal && knownTotal > 0
+            ? `${Math.min(100, Math.round((states.length / knownTotal) * 100))}% of ${country.name} explored`
+            : `${(country.cities && country.cities.length) || states.length} ${(country.cities && country.cities.length === 1) ? 'city' : 'cities'} recorded`;
+        ctx.font = '700 42px "Bricolage Grotesque", "DM Sans", sans-serif';
+        const afterMainY = drawPosterCenteredLines(
+            ctx,
+            wrapPosterLines(ctx, primaryFoot, maxTextW, 2),
+            1392,
+            52,
+            ctx.font,
+            colors.accent,
+            W * 0.5,
+            colors.isLight
+        );
 
         const yearRange = country.firstYear && country.lastYear && country.firstYear !== country.lastYear
             ? `${country.firstYear}–${country.lastYear}`
             : (country.lastYear ? `Visited ${country.lastYear}` : 'Explored');
-        ctx.fillStyle = colors.muted;
-        ctx.font = '500 23px "JetBrains Mono", monospace';
-        ctx.fillText(`${country.code || 'WORLD'}  ·  ${country.visits} visits  ·  ${yearRange}`, titleX, 202);
-
-        // State coverage headline
-        const statY = 272;
-        const knownTotal = country.totalStates || null;
-        const countStr = knownTotal ? `${states.length} / ${knownTotal}` : String(states.length);
-        ctx.fillStyle = colors.text;
-        ctx.font = '800 82px "Plus Jakarta Sans", sans-serif';
-        ctx.fillText(countStr, 76, statY);
-
-        const countW = ctx.measureText(countStr).width;
-        ctx.fillStyle = colors.accent;
-        ctx.font = '700 30px "Plus Jakarta Sans", sans-serif';
-        ctx.fillText(
-            states.length === 1 ? 'State Highlighted' : 'States Highlighted',
-            76 + countW + 24,
-            statY + 12
+        const subFoot = `${(country.visits || 0).toLocaleString()} ${(country.visits || 0) === 1 ? 'visit' : 'visits'} · ${yearRange}`;
+        ctx.font = '500 31px "DM Sans", sans-serif';
+        const afterSubY = drawPosterCenteredLines(
+            ctx,
+            [subFoot],
+            afterMainY + 12,
+            40,
+            ctx.font,
+            colors.inkMuted,
+            W * 0.5,
+            colors.isLight
         );
 
-        if (knownTotal && knownTotal > 0) {
-            const pct = Math.min(100, Math.round((states.length / knownTotal) * 100));
-            ctx.fillStyle = colors.muted;
-            ctx.font = '500 23px "JetBrains Mono", monospace';
-            ctx.fillText(`${pct}% of ${country.name} explored`, 76 + countW + 24, statY + 52);
-
-            const barY = statY + 100;
-            const barW = W - 152;
-            roundRect(ctx, 76, barY, barW, 12, 6);
-            ctx.fillStyle = colors.surfaceStrong;
-            ctx.fill();
-            roundRect(ctx, 76, barY, Math.max(24, (barW * Math.max(3, pct)) / 100), 12, 6);
-            ctx.fillStyle = colors.accent;
-            ctx.fill();
-        } else {
-            ctx.fillStyle = colors.muted;
-            ctx.font = '500 23px "JetBrains Mono", monospace';
-            ctx.fillText(`${country.cities ? country.cities.length : 0} cities recorded`, 76 + countW + 24, statY + 52);
+        // Centered dot-separated state tokens (matching drawKineticFooter token rows in script.js!)
+        if (states.length > 0) {
+            const shown = states.slice(0, 11).map((s) => s.name);
+            if (states.length > 11) shown.push(`+${states.length - 11} more`);
+            const row1 = shown.slice(0, 4).join('   ·   ');
+            const row2 = shown.slice(4, 8).join('   ·   ');
+            const row3 = shown.slice(8, 12).join('   ·   ');
+            const tokenRows = [row1, row2, row3]
+                .filter(Boolean)
+                .map((r) => {
+                    ctx.font = '600 24px "JetBrains Mono", monospace';
+                    return truncateText(ctx, r, maxTextW);
+                });
+            drawPosterCenteredLines(
+                ctx,
+                tokenRows,
+                afterSubY + 34,
+                42,
+                '600 24px "JetBrains Mono", monospace',
+                colors.inkMuted,
+                W * 0.5,
+                colors.isLight
+            );
         }
 
-        // Focused Single-Country Highlighted States Map
-        const mapX = 72;
-        const mapY = knownTotal ? 416 : 392;
-        const mapW = W - 144;
-        const mapH = 1140;
-        const worldGeo = geoData.worldGeoJSON || worldGeoJSONCache || root.countryGeoJSONCache || null;
-        const admin1Geo = geoData.admin1GeoJSON || admin1GeoJSONCache || null;
-        drawHighlightedCountryStatesMap(ctx, mapX, mapY, mapW, mapH, country, worldGeo, admin1Geo, theme, {
-            radius: 26,
-            showLabels: true
-        });
-
-        // Single clean inline caption underneath map
-        const captionY = mapY + mapH + 34;
-        const namesLine = states.slice(0, 8).map((s) => s.name).join(' · ')
-            + (states.length > 8 ? ` · +${states.length - 8} more` : '');
-        ctx.fillStyle = colors.muted;
-        ctx.font = '500 22px "DM Sans", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'top';
-        ctx.fillText(truncateText(ctx, namesLine || country.name, W - 152), W / 2, captionY);
-
-        ctx.restore();
-        drawFooterBrand(ctx, W, H, colors, `${country.name.toUpperCase()} · ${states.length} REGIONS`);
+        // 6. Bottom branding wordmark — identical to every other 9:16 poster
+        drawPosterWordmarkFooter(ctx, W, H, colors);
     }
 
     function buildLeaderboardQrUrl(dataset = {}) {

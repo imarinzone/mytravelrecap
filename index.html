@@ -7,7 +7,7 @@
     <title>Your Travel Recap</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <!-- Tailwind CSS (built via npm run build) -->
-    <link rel="stylesheet" href="tailwind.css?v=20261213f">
+    <link rel="stylesheet" href="tailwind.css?v=20261214a">
     <!-- Modern Expressive Typography: Bricolage Grotesque (Display), DM Sans (UI & Body), JetBrains Mono (Data) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1067,46 +1067,43 @@
             </div>
 
             <!-- CARD 10.6: Highlighted World Map — Countries Visited -->
-            <section id="story-countries-card" class="story-section mobile-snap-card relative z-20 min-h-[82vh] flex items-center justify-center py-12 md:py-20" data-globe-mode="countries">
-                <div class="mobile-card-surface wrap-card wrap-card-frameless text-center max-w-4xl mx-auto px-4 w-full" data-wrap-active="true">
+            <section id="story-countries-card" class="story-section mobile-snap-card relative z-20 min-h-[82vh] flex items-center justify-center py-12 md:py-20 opacity-0 scroll-trigger" data-globe-mode="countries">
+                <div class="mobile-card-surface wrap-card wrap-card-frameless text-center max-w-5xl mx-auto px-4 w-full" data-wrap-active="true">
                     <div class="wrap-bg" aria-hidden="true">
                         <canvas class="poster-fluid-canvas card-map-canvas" data-map-mode="countries"></canvas>
                     </div>
                     <div class="wrap-card-body poster-typo-stack w-full">
-                        <h3 class="story-headline kinetic-stat-display poster-hero-stat font-extrabold poster-ink" id="stat-countries-card-count">0 Countries</h3>
-                        <p class="poster-subject poster-lead-copy poster-ink-muted max-w-2xl mx-auto" id="stat-countries-card-sub">Highlighted across the world map &amp; globe</p>
-                        <div class="w-full max-w-3xl mx-auto mt-5">
-                            <canvas id="countries-world-map-canvas" class="w-full aspect-[19/10] rounded-2xl block" aria-label="World map highlighting all visited countries"></canvas>
+                        <h3 class="story-headline kinetic-stat-display poster-hero-stat poster-anim-line font-extrabold poster-ink" style="--anim-order: 1" id="stat-countries-card-count">0 Countries</h3>
+                        <p class="poster-subject poster-lead-copy poster-accent poster-anim-line max-w-2xl mx-auto" style="--anim-order: 2" id="stat-countries-card-sub">Highlighted across the world map &amp; globe</p>
+                        <div class="w-full max-w-4xl mx-auto mt-4 sm:mt-6 poster-anim-line" style="--anim-order: 3">
+                            <canvas id="countries-world-map-canvas" class="w-full aspect-[19/10] block" aria-label="World map highlighting all visited countries"></canvas>
                         </div>
-                        <div id="countries-card-flag-ribbon" class="flex items-center justify-center flex-wrap gap-1.5 w-full max-w-3xl mx-auto mt-4">
-                            <!-- Compact country flags ribbon populated by JS -->
+                        <div id="countries-card-flag-ribbon" class="flex items-center justify-center flex-wrap gap-x-1 gap-y-1 w-full max-w-3xl mx-auto mt-3 sm:mt-4 poster-anim-line" style="--anim-order: 4">
+                            <!-- Clean inline country flags strip populated by JS -->
                         </div>
                     </div>
                 </div>
             </section>
 
             <!-- CARD 10.7: Highlighted Single-Country Map — States & Regions Visited -->
-            <section id="story-states-card" class="story-section mobile-snap-card relative z-20 min-h-[82vh] flex items-center justify-center py-12 md:py-20" data-globe-mode="focus">
-                <div class="mobile-card-surface wrap-card wrap-card-frameless text-center max-w-4xl mx-auto px-4 w-full" data-wrap-active="true">
+            <section id="story-states-card" class="story-section mobile-snap-card relative z-20 min-h-[82vh] flex items-center justify-center py-12 md:py-20 opacity-0 scroll-trigger" data-globe-mode="focus">
+                <div class="mobile-card-surface wrap-card wrap-card-frameless text-center max-w-5xl mx-auto px-4 w-full" data-wrap-active="true">
                     <div class="wrap-bg" aria-hidden="true">
                         <canvas class="poster-fluid-canvas card-map-canvas" data-map-mode="focus"></canvas>
                     </div>
                     <div class="wrap-card-body poster-typo-stack w-full">
-                        <p class="font-atlas-mono text-xs poster-accent tracking-wide">States &amp; Regions by Country</p>
-                        <div id="states-card-country-tabs" class="flex items-center justify-start sm:justify-center gap-2 overflow-x-auto max-w-full py-2 mt-1" role="tablist" aria-label="Choose country for highlighted states map">
-                            <!-- Country tabs with flags populated by JS -->
-                        </div>
-                        <div class="flex items-center justify-center gap-4 mt-2">
+                        <div class="flex items-center justify-center gap-3 sm:gap-4 poster-anim-line" style="--anim-order: 1">
                             <div id="states-card-hero-flag" class="shrink-0"></div>
-                            <div class="text-left min-w-0">
-                                <h3 id="states-card-country-title" class="font-poster text-2xl sm:text-4xl font-extrabold poster-ink truncate">States Visited</h3>
-                                <p id="states-card-country-meta" class="font-atlas-mono tabular-nums text-xs sm:text-sm poster-ink-muted mt-0.5"></p>
-                            </div>
+                            <h3 id="states-card-country-title" class="story-headline font-poster poster-section-title font-extrabold poster-ink truncate">States Visited</h3>
                         </div>
-                        <div class="w-full max-w-3xl mx-auto mt-4">
-                            <canvas id="states-country-map-canvas" class="w-full aspect-[16/10] rounded-2xl block" aria-label="Focused country map highlighting visited states and regions"></canvas>
+                        <p id="states-card-country-meta" class="poster-subject poster-lead-copy poster-accent poster-anim-line max-w-2xl mx-auto mt-1" style="--anim-order: 2"></p>
+                        <div id="states-card-country-tabs" class="states-country-tabs-bar flex items-center justify-start sm:justify-center gap-1 sm:gap-2 overflow-x-auto max-w-full mt-2 poster-anim-line" style="--anim-order: 3" role="tablist" aria-label="Choose country for highlighted states map">
+                            <!-- Editorial underline country tabs populated by JS -->
                         </div>
-                        <p id="states-card-highlighted-caption" class="font-atlas-mono text-xs poster-ink-muted max-w-2xl mx-auto mt-3 truncate"></p>
+                        <div class="w-full max-w-3xl mx-auto mt-3 sm:mt-5 poster-anim-line" style="--anim-order: 4">
+                            <canvas id="states-country-map-canvas" class="w-full aspect-[16/10] block" aria-label="Focused country map highlighting visited states and regions"></canvas>
+                        </div>
+                        <p id="states-card-highlighted-caption" class="font-atlas-mono text-[11px] sm:text-xs poster-ink-muted max-w-2xl mx-auto mt-2 sm:mt-3 truncate poster-anim-line" style="--anim-order: 5"></p>
                     </div>
                 </div>
             </section>
@@ -1154,16 +1151,16 @@
                 </div>
             </section>
 
-            <!-- CARD 12 (Last Screen): Optional Leaderboard Score Card + Unique Share Cards + World Map Poster -->
+            <!-- CARD 12 (Last Screen): Optional Leaderboard Score Card + Compact World Map Poster Link -->
             <section id="story-share-posters" class="story-section mobile-snap-card relative z-20 min-h-[85vh] flex items-center justify-center py-12 md:py-20" data-globe-mode="atlas">
                 <div class="mobile-card-surface wrap-card wrap-card-frameless text-center max-w-4xl mx-auto px-4 sm:px-6 w-full" data-wrap-active="true">
-                    <div class="wrap-card-body poster-typo-stack items-center w-full space-y-8">
+                    <div class="wrap-card-body poster-typo-stack items-center w-full space-y-4 sm:space-y-6">
                         <!-- Optional Leaderboard Score Card (stores highest stats only) -->
-                        <div id="leaderboard-score-card" class="leaderboard-score-shell w-full max-w-2xl mx-auto rounded-2xl p-6 sm:p-7 text-left">
-                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-current/10">
+                        <div id="leaderboard-score-card" class="leaderboard-score-shell w-full max-w-2xl mx-auto rounded-2xl p-4 sm:p-6 md:p-7 text-left">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2 pb-3 sm:pb-4 border-b border-current/10">
                                 <div>
-                                    <p class="font-atlas-mono text-[11px] poster-accent tracking-wider">OPTIONAL · HIGHEST STATS ONLY</p>
-                                    <h3 class="font-poster text-2xl sm:text-3xl font-extrabold poster-ink mt-0.5">Global Leaderboard Score Card</h3>
+                                    <p class="font-atlas-mono text-[10px] sm:text-[11px] poster-accent tracking-wider">OPTIONAL · HIGHEST STATS ONLY</p>
+                                    <h3 class="font-poster text-xl sm:text-3xl font-extrabold poster-ink mt-0.5">Global Leaderboard Score Card</h3>
                                 </div>
                                 <a href="/leaderboard"
                                     class="inline-flex items-center gap-1.5 text-xs font-semibold poster-accent underline underline-offset-4 whitespace-nowrap shrink-0">
@@ -1173,37 +1170,37 @@
                             </div>
 
                             <!-- Highest Lifetime Stats Snapshot -->
-                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 py-5">
+                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 py-3.5 sm:py-5">
                                 <div>
-                                    <div id="lb-card-distance" class="font-atlas-mono tabular-nums text-xl sm:text-2xl font-extrabold poster-ink">0 km</div>
-                                    <div class="text-xs poster-ink-muted mt-0.5">Total distance</div>
+                                    <div id="lb-card-distance" class="font-atlas-mono tabular-nums text-lg sm:text-2xl font-extrabold poster-ink">0 km</div>
+                                    <div class="text-[11px] sm:text-xs poster-ink-muted mt-0.5">Total distance</div>
                                 </div>
                                 <div>
-                                    <div id="lb-card-countries" class="font-atlas-mono tabular-nums text-xl sm:text-2xl font-extrabold poster-accent">0</div>
-                                    <div class="text-xs poster-ink-muted mt-0.5">Countries visited</div>
+                                    <div id="lb-card-countries" class="font-atlas-mono tabular-nums text-lg sm:text-2xl font-extrabold poster-accent">0</div>
+                                    <div class="text-[11px] sm:text-xs poster-ink-muted mt-0.5">Countries visited</div>
                                 </div>
                                 <div>
-                                    <div id="lb-card-states" class="font-atlas-mono tabular-nums text-xl sm:text-2xl font-extrabold poster-ink">0</div>
-                                    <div class="text-xs poster-ink-muted mt-0.5">States &amp; regions</div>
+                                    <div id="lb-card-states" class="font-atlas-mono tabular-nums text-lg sm:text-2xl font-extrabold poster-ink">0</div>
+                                    <div class="text-[11px] sm:text-xs poster-ink-muted mt-0.5">States &amp; regions</div>
                                 </div>
                                 <div>
-                                    <div id="lb-card-visits" class="font-atlas-mono tabular-nums text-xl sm:text-2xl font-extrabold poster-ink">0</div>
-                                    <div class="text-xs poster-ink-muted mt-0.5">Total visits</div>
+                                    <div id="lb-card-visits" class="font-atlas-mono tabular-nums text-lg sm:text-2xl font-extrabold poster-ink">0</div>
+                                    <div class="text-[11px] sm:text-xs poster-ink-muted mt-0.5">Total visits</div>
                                 </div>
                                 <div>
-                                    <div id="lb-card-trips" class="font-atlas-mono tabular-nums text-xl sm:text-2xl font-extrabold poster-ink">0</div>
-                                    <div class="text-xs poster-ink-muted mt-0.5">Trips detected</div>
+                                    <div id="lb-card-trips" class="font-atlas-mono tabular-nums text-lg sm:text-2xl font-extrabold poster-ink">0</div>
+                                    <div class="text-[11px] sm:text-xs poster-ink-muted mt-0.5">Trips detected</div>
                                 </div>
                                 <div>
-                                    <div id="lb-card-co2" class="font-atlas-mono tabular-nums text-xl sm:text-2xl font-extrabold poster-ink">0 kg</div>
-                                    <div class="text-xs poster-ink-muted mt-0.5">CO₂ saved</div>
+                                    <div id="lb-card-co2" class="font-atlas-mono tabular-nums text-lg sm:text-2xl font-extrabold poster-ink">0 kg</div>
+                                    <div class="text-[11px] sm:text-xs poster-ink-muted mt-0.5">CO₂ saved</div>
                                 </div>
                             </div>
 
-                            <div id="lb-card-flags" class="flex items-center flex-wrap gap-1.5 pb-4"></div>
+                            <div id="lb-card-flags" class="flex items-center flex-wrap gap-1.5 pb-3 sm:pb-4"></div>
 
                             <!-- Shown in Demo mode (only uploaded user data can be submitted) -->
-                            <div id="lb-card-demo-notice" class="pt-4 border-t border-current/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div id="lb-card-demo-notice" class="pt-3 sm:pt-4 border-t border-current/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
                                 <p class="text-xs poster-ink-muted leading-relaxed">
                                     You are viewing demo data. Upload your own Google Timeline file to optionally submit your highest all-time stats to the Global Leaderboard.
                                 </p>
@@ -1215,18 +1212,18 @@
                             </div>
 
                             <!-- Shown after User Uploads Their Own Timeline -->
-                            <div id="lb-card-upload-form" class="hidden pt-4 border-t border-current/10 space-y-3">
-                                <div class="flex flex-col sm:flex-row gap-2.5">
+                            <div id="lb-card-upload-form" class="hidden pt-3 sm:pt-4 border-t border-current/10 space-y-2.5 sm:space-y-3">
+                                <div class="flex flex-col sm:flex-row gap-2 sm:gap-2.5">
                                     <input type="text" id="lb-display-name-input" maxlength="40" placeholder="Traveler display name (optional)"
                                         aria-label="Traveler display name for leaderboard"
-                                        class="lb-card-input flex-1 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2" />
+                                        class="lb-card-input flex-1 rounded-xl px-3.5 py-2 sm:py-2.5 text-sm focus:outline-none focus:ring-2" />
                                     <button type="button" id="lb-submit-score-btn"
-                                        class="landing-primary-btn inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60">
+                                        class="landing-primary-btn inline-flex items-center justify-center gap-2 rounded-xl px-4 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60">
                                         <span class="material-icons-round text-base" aria-hidden="true">emoji_events</span>
                                         <span id="lb-submit-score-label">Sign in with Google &amp; Save Stats</span>
                                     </button>
                                 </div>
-                                <p id="lb-auth-user-hint" class="text-xs poster-ink-muted">
+                                <p id="lb-auth-user-hint" class="text-[11px] sm:text-xs poster-ink-muted">
                                     Only your highest aggregated totals and country flags are saved—never raw GPS coordinates.
                                 </p>
                                 <p id="lb-submit-status" class="hidden text-xs font-semibold text-emerald-500" aria-live="polite"></p>
@@ -1234,16 +1231,16 @@
                             </div>
 
                             <!-- Digital Passport action bar for users who opted into the Global Leaderboard -->
-                            <div id="lb-opted-passport-preview" class="hidden mt-5 pt-5 border-t border-current/15">
-                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                                    <div class="min-w-0 text-left space-y-1">
+                            <div id="lb-opted-passport-preview" class="hidden mt-4 sm:mt-5 pt-4 sm:pt-5 border-t border-current/15">
+                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+                                    <div class="min-w-0 text-left space-y-0.5 sm:space-y-1">
                                         <p class="font-atlas-mono text-[10px] poster-accent tracking-widest uppercase">Personal Digital Passbook</p>
-                                        <h4 id="lb-opted-passport-holder" class="font-poster text-xl font-extrabold poster-ink truncate">Digital Passport</h4>
+                                        <h4 id="lb-opted-passport-holder" class="font-poster text-lg sm:text-xl font-extrabold poster-ink truncate">Digital Passport</h4>
                                         <p id="lb-opted-passport-meta" class="font-atlas-mono tabular-nums text-xs poster-ink-muted"></p>
                                     </div>
                                     <div class="flex flex-wrap items-center gap-3 shrink-0">
                                         <button type="button" id="lb-opted-passport-btn"
-                                            class="earth-action-btn inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border whitespace-nowrap cursor-pointer"
+                                            class="earth-action-btn inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border whitespace-nowrap cursor-pointer"
                                             aria-label="Preview your Digital Passport passbook image">
                                             <span class="material-icons-round text-base" aria-hidden="true">menu_book</span>
                                             <span>Preview Passport</span>
@@ -1258,16 +1255,16 @@
                             </div>
                         </div>
 
-                        <!-- MapToPoster Link -->
-                        <div class="pt-2">
-                            <p class="font-poster text-xl sm:text-2xl font-bold poster-ink leading-snug max-w-2xl mx-auto">
-                                For a shareable world map poster, you can visit
+                        <!-- MapToPoster Link (Compact & Subtle) -->
+                        <div class="pt-0.5 text-center">
+                            <p class="text-xs poster-ink-muted opacity-80 leading-relaxed">
+                                Want a custom world map poster? Visit
+                                <a href="https://maptoposter.ai.studio" target="_blank" rel="noopener noreferrer"
+                                    class="maptoposter-visit-link inline-flex items-center gap-0.5 font-medium poster-ink underline underline-offset-4 decoration-current/35 ml-1">
+                                    <span>maptoposter.ai.studio</span>
+                                    <span class="material-icons-round text-[13px]" aria-hidden="true">north_east</span>
+                                </a>
                             </p>
-                            <a href="https://maptoposter.ai.studio" target="_blank" rel="noopener noreferrer"
-                                class="maptoposter-visit-link font-poster text-2xl sm:text-3xl md:text-4xl font-extrabold poster-accent inline-flex items-center justify-center gap-2 mt-2">
-                                <span>maptoposter.ai.studio</span>
-                                <span class="material-icons-round text-xl sm:text-2xl md:text-3xl" aria-hidden="true">north_east</span>
-                            </a>
                         </div>
                     </div>
                 </div>
@@ -1451,9 +1448,9 @@
     <script src="components/map-poster-themes.js?v=20261213g"></script>
     <script src="components/trip-explorer.js?v=20261213g"></script>
     <script src="components/qr-canvas.js?v=20261213g"></script>
-    <script src="components/collection-share-cards.js?v=20261213h"></script>
+    <script src="components/collection-share-cards.js?v=20261214a"></script>
     <script type="module" src="components/firebase-auth-client.js?v=20261213g"></script>
-    <script src="components/recap-collections-leaderboard.js?v=20261213g"></script>
+    <script src="components/recap-collections-leaderboard.js?v=20261214a"></script>
     <script src="script.js?v=20261213g"></script>
 </body>
 

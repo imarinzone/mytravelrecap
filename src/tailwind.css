@@ -2222,22 +2222,22 @@ p {
 
 .maptoposter-visit-link {
   text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.22em;
-  text-decoration-color: var(--poster-accent);
-  transition: opacity 0.2s ease, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.24em;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  transition: color 0.18s ease, opacity 0.18s ease;
   word-break: break-word;
 }
 
 .maptoposter-visit-link:hover {
-  opacity: 0.85;
-  transform: translateY(-2px);
+  color: var(--poster-accent);
+  opacity: 1;
 }
 
 .maptoposter-visit-link:focus-visible {
   outline: 2px solid var(--poster-accent);
-  outline-offset: 6px;
-  border-radius: 0.5rem;
+  outline-offset: 4px;
+  border-radius: 0.25rem;
 }
 
 /* ===== TRIPS STORY CARD, WORLD MAP TRIP HUD & SHARE TRIP SELECTOR ===== */
@@ -2436,9 +2436,29 @@ p {
     max-height: 52dvh;
   }
 
-  #story-share-posters {
-    min-height: 100dvh;
-    padding: calc(64px + env(safe-area-inset-top, 0px)) 1rem calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+  #story-share-posters,
+  #story-countries-card,
+  #story-states-card {
+    padding: 0 !important;
+  }
+
+  #story-share-posters .mobile-card-surface.wrap-card > .wrap-card-body,
+  #story-countries-card .mobile-card-surface.wrap-card > .wrap-card-body,
+  #story-states-card .mobile-card-surface.wrap-card > .wrap-card-body {
+    justify-content: flex-start !important;
+    padding: calc(74px + env(safe-area-inset-top, 0px)) 0.875rem calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  #story-share-posters .mobile-card-surface.wrap-card > .wrap-card-body > :first-child,
+  #story-countries-card .mobile-card-surface.wrap-card > .wrap-card-body > :first-child,
+  #story-states-card .mobile-card-surface.wrap-card > .wrap-card-body > :first-child {
+    margin-top: auto;
+  }
+
+  #story-share-posters .mobile-card-surface.wrap-card > .wrap-card-body > :last-child,
+  #story-countries-card .mobile-card-surface.wrap-card > .wrap-card-body > :last-child,
+  #story-states-card .mobile-card-surface.wrap-card > .wrap-card-body > :last-child {
+    margin-bottom: auto;
   }
 }
 
@@ -2451,21 +2471,36 @@ p {
   -webkit-backdrop-filter: blur(12px);
 }
 
+.states-country-tabs-bar {
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--poster-hairline);
+}
+
+.states-country-tabs-bar::-webkit-scrollbar {
+  display: none;
+}
+
 .collection-country-tab {
-  background: var(--poster-surface-elevated);
+  background: transparent;
   color: var(--poster-ink-muted);
-  border: 1px solid var(--poster-hairline);
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  min-height: 40px;
 }
 
 .collection-country-tab:hover {
   color: var(--poster-ink);
-  border-color: var(--poster-accent);
 }
 
 .collection-country-tab.is-active {
-  background: var(--poster-accent);
-  color: var(--poster-accent-contrast);
-  border-color: var(--poster-accent);
+  color: var(--poster-accent);
+  border-bottom-color: var(--poster-accent);
+}
+
+.collection-flag-token {
+  background: transparent;
+  border: none;
 }
 
 .passport-spread-shell,
