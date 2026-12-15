@@ -261,10 +261,35 @@ app.use((_req, res, next) => {
   next();
 });
 
-// Public Firebase web configuration for browser sign-in (safe public keys only)
-app.get('/api/auth/config', (_req, res) => {
+const FIREBASE_AUTH_HOST = 'gen-lang-client-0859071543.firebaseapp.com';
+const CUSTOM_AUTH_DOMAIN = 'mytravelrecap.com';
+const CUSTOM_AUTH_HOSTS = new Set([
+  'mytravelrecap.com',
+  'www.mytravelrecap.com',
+]);
+
+function normalizeRequestHost(req: Request): string {
+  const raw = String(req.headers.host || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  return raw.replace(/:\d+$/, '');
+}
+
+// Public Firebase web configuration for browser sign-in (safe public keys only).
+// Uses the custom authDomain only on mytravelrecap.com / www.mytravelrecap.com;
+// preview, run.app, and localhost keep the default firebaseapp.com domain.
+app.get('/api/auth/config', (req, res) => {
+  const host = normalizeRequestHost(req);
+  const authDomain = CUSTOM_AUTH_HOSTS.has(host)
+    ? CUSTOM_AUTH_DOMAIN
+    : FIREBASE_AUTH_HOST;
   res.setHeader('Cache-Control', 'no-store');
-  res.json(publicFirebaseConfig);
+  res.setHeader('Vary', 'Host');
+  res.json({
+    ...publicFirebaseConfig,
+    authDomain,
+  });
 });
 
 const ALLOWED_AVATAR_HOST_RE = /^lh[3-6]\.googleusercontent\.com$|^[a-z0-9-]+\.googleusercontent\.com$/i;
@@ -748,6 +773,42 @@ app.use((req, res, next) => {
     return;
   }
   next();
+});
+
+// Proxy Firebase Auth/Firebase resources for the custom authDomain.
+// Registered before express.static and the SPA catch-all so /__/auth/* and /__/firebase/*
+// return Firebase's handler & SDK assets instead of index.html.
+app.use(['/__/auth', '/__/firebase'], async (req, res) => {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  try {
+    const upstreamUrl = new URL(
+      `${req.baseUrl}${req.url}`,
+      `https://${FIREBASE_AUTH_HOST}`,
+    );
+    if (upstreamUrl.hostname !== FIREBASE_AUTH_HOST) {
+      clearTimeout(timeout);
+      res.status(400).send('Invalid auth proxy path');
+      return;
+    }
+    const upstream = await fetch(upstreamUrl.toString(), {
+      method: req.method,
+      headers: {
+        accept: String(req.headers.accept || '*/*'),
+      },
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+    res.status(upstream.status);
+    for (const h of ['content-type', 'cache-control']) {
+      const v = upstream.headers.get(h);
+      if (v) res.setHeader(h, v);
+    }
+    res.send(Buffer.from(await upstream.arrayBuffer()));
+  } catch {
+    clearTimeout(timeout);
+    res.status(502).send('Auth proxy error');
+  }
 });
 
 app.use(
