@@ -212,6 +212,10 @@
             0% { background-position: 200% 0; }
             100% { background-position: -200% 0; }
         }
+
+        #lb-table-wrap {
+            -webkit-overflow-scrolling: touch;
+        }
     </style>
 </head>
 
@@ -268,15 +272,6 @@
 
                 <span class="taskbar-divider shrink-0"></span>
 
-                <!-- Open / Share Digital Passport (opens signed-in user's or top traveler's passport) -->
-                <div class="taskbar-section shrink-0">
-                    <button id="taskbar-share" type="button"
-                        class="earth-action-btn hidden inline-flex items-center justify-center w-9 h-9 rounded-full border transition-colors cursor-pointer"
-                        aria-label="Open Digital Passport" title="Open Digital Passport">
-                        <span class="material-icons-round text-sm">ios_share</span>
-                    </button>
-                </div>
-
                 <!-- Sign in / Sign out -->
                 <div class="taskbar-section shrink-0">
                     <button id="lb-auth-btn" type="button"
@@ -322,7 +317,7 @@
                 Global Leaderboard
             </h1>
             <p id="lb-period-subtitle" class="text-sm sm:text-base poster-ink-muted mt-3 leading-relaxed">
-                All-time highest records &amp; verified Digital Passports from opted-in travelers.
+                All-time highest travel records from opted-in travelers.
             </p>
             <!-- Per-Year Leaderboard Selector -->
             <div class="mt-5 flex justify-center">
@@ -377,8 +372,8 @@
                     </div>
                     <div class="flex flex-wrap items-center gap-2 shrink-0">
                         <button type="button" id="lb-spotlight-passport-btn"
-                            class="landing-primary-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer"
-                            aria-label="Preview full Digital Passport passbook image">
+                            class="hidden landing-primary-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap cursor-pointer"
+                            aria-label="Preview your full Digital Passport passbook image">
                             <span class="material-icons-round text-sm" aria-hidden="true">menu_book</span>
                             <span>Preview Digital Passport</span>
                         </button>
@@ -447,6 +442,10 @@
                         class="px-3 py-2 rounded-xl text-xs font-semibold border border-rose-500/40 text-rose-400 hover:bg-rose-500/10 transition-colors whitespace-nowrap cursor-pointer">
                         Remove my score
                     </button>
+                    <label id="lb-my-photo-toggle-wrap" class="hidden inline-flex items-center gap-2 text-xs poster-ink-muted cursor-pointer select-none ml-1">
+                        <input type="checkbox" id="lb-my-photo-toggle" class="rounded border-current/30 accent-amber-500 cursor-pointer" checked />
+                        <span>Use Google profile photo</span>
+                    </label>
                 </div>
             </div>
         </section>
@@ -489,17 +488,17 @@
 
             <!-- Data Table -->
             <div id="lb-table-wrap" class="hidden overflow-x-auto">
-                <table class="w-full text-left border-collapse">
+                <table class="w-full min-w-max text-left border-collapse">
                     <thead id="lb-table-head">
                         <tr class="border-b border-current/15 text-xs font-semibold poster-ink-muted">
-                            <th class="py-3.5 pl-5 pr-3 w-16">Rank</th>
-                            <th class="py-3.5 px-3">Traveler</th>
-                            <th class="py-3.5 px-3 text-right">Distance</th>
-                            <th class="py-3.5 px-3 text-right hidden sm:table-cell">Flying</th>
-                            <th class="py-3.5 px-3 text-right hidden md:table-cell">Driving</th>
-                            <th class="py-3.5 px-3 text-right hidden lg:table-cell">Transit</th>
-                            <th class="py-3.5 px-3 text-right hidden xl:table-cell">Longest Drive</th>
-                            <th class="py-3.5 pl-2 pr-5 text-right">Passport</th>
+                            <th class="py-3 sm:py-3.5 pl-4 sm:pl-5 pr-2.5 sm:pr-3 w-14 sm:w-16 whitespace-nowrap">Rank</th>
+                            <th class="py-3 sm:py-3.5 px-2.5 sm:px-3 whitespace-nowrap">Traveler</th>
+                            <th class="py-3 sm:py-3.5 px-2.5 sm:px-3 text-right whitespace-nowrap">Distance</th>
+                            <th class="py-3 sm:py-3.5 px-2.5 sm:px-3 text-right whitespace-nowrap">Flying</th>
+                            <th class="py-3 sm:py-3.5 px-2.5 sm:px-3 text-right whitespace-nowrap">Driving</th>
+                            <th class="py-3 sm:py-3.5 px-2.5 sm:px-3 text-right whitespace-nowrap">Transit</th>
+                            <th class="py-3 sm:py-3.5 px-2.5 sm:px-3 text-right whitespace-nowrap">Longest Drive</th>
+                            <th class="py-3 sm:py-3.5 pl-2.5 sm:pl-3 pr-4 sm:pr-5 text-right whitespace-nowrap">Countries</th>
                         </tr>
                     </thead>
                     <tbody id="lb-table-body" class="divide-y divide-current/10 text-sm">
@@ -520,6 +519,11 @@
                 alt="Digital Passport Passbook"
                 class="max-h-[82vh] max-w-[92vw] w-auto h-auto object-contain rounded-2xl shadow-2xl select-none" />
             <div class="fixed top-4 right-4 flex items-center gap-2 z-[510]">
+                <label id="lb-modal-photo-toggle-wrap"
+                    class="hidden earth-action-btn inline-flex items-center gap-2 px-3 py-2 rounded-full border text-xs font-semibold cursor-pointer select-none">
+                    <input type="checkbox" id="lb-modal-photo-toggle" class="accent-amber-500 cursor-pointer" checked />
+                    <span>Profile photo</span>
+                </label>
                 <button type="button" id="lb-passport-modal-download"
                     class="earth-action-btn inline-flex items-center justify-center w-10 h-10 rounded-full border cursor-pointer"
                     aria-label="Save Digital Passport PNG" title="Save PNG">
@@ -538,9 +542,9 @@
     <script src="components/country-flags.js?v=20261213g"></script>
     <script src="components/map-poster-themes.js?v=20261213g"></script>
     <script src="components/qr-canvas.js?v=20261213g"></script>
-    <script src="components/collection-share-cards.js?v=20261214g"></script>
-    <script type="module" src="components/firebase-auth-client.js?v=20261213g"></script>
-    <script src="components/leaderboard-page.js?v=20261214g"></script>
+    <script src="components/collection-share-cards.js?v=20261214j"></script>
+    <script type="module" src="components/firebase-auth-client.js?v=20261214j"></script>
+    <script src="components/leaderboard-page.js?v=20261214j"></script>
 </body>
 
 </html>

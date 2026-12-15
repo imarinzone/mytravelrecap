@@ -15,9 +15,74 @@ import {
 let authInstance = null;
 let initPromise = null;
 const listeners = new Set();
+const photoPrefListeners = new Set();
 let currentUser = null;
 
+const PHOTO_PREF_PREFIX = 'mytravelrecap_passport_photo_allow_v1:';
+let cachedPhotoUid = null;
+let cachedPhotoObjectUrl = null;
+let cachedPhotoImage = null;
+let cachedPhotoPromise = null;
+
+function clearCachedProfilePhoto() {
+    if (cachedPhotoObjectUrl) {
+        try { URL.revokeObjectURL(cachedPhotoObjectUrl); } catch (_) { /* ignore */ }
+    }
+    cachedPhotoUid = null;
+    cachedPhotoObjectUrl = null;
+    cachedPhotoImage = null;
+    cachedPhotoPromise = null;
+}
+
+function getPhotoPrefStorageKey(uid) {
+    return `${PHOTO_PREF_PREFIX}${uid || 'guest'}`;
+}
+
+function getAllowProfilePhoto() {
+    if (!currentUser || !currentUser.uid) return false;
+    try {
+        const stored = window.localStorage.getItem(getPhotoPrefStorageKey(currentUser.uid));
+        if (stored === '0' || stored === 'false') return false;
+        if (stored === '1' || stored === 'true') return true;
+    } catch (_) {
+        // Ignore storage restrictions
+    }
+    return Boolean(currentUser.photoURL);
+}
+
+function setAllowProfilePhoto(allowed) {
+    if (!currentUser || !currentUser.uid) return false;
+    const next = Boolean(allowed);
+    try {
+        window.localStorage.setItem(getPhotoPrefStorageKey(currentUser.uid), next ? '1' : '0');
+    } catch (_) {
+        // Ignore storage restrictions
+    }
+    if (!next) {
+        clearCachedProfilePhoto();
+    }
+    photoPrefListeners.forEach((cb) => {
+        try {
+            cb(next, currentUser);
+        } catch (err) {
+            console.error('Photo preference listener error:', err);
+        }
+    });
+    return next;
+}
+
+function onPhotoPrefChange(callback) {
+    if (typeof callback !== 'function') return () => {};
+    photoPrefListeners.add(callback);
+    return () => photoPrefListeners.delete(callback);
+}
+
 function notifyListeners(user) {
+    const prevUid = currentUser ? currentUser.uid : null;
+    const nextUid = user ? user.uid : null;
+    if (prevUid !== nextUid) {
+        clearCachedProfilePhoto();
+    }
     currentUser = user || null;
     listeners.forEach((cb) => {
         try {
@@ -60,17 +125,22 @@ async function ensureAuth() {
     }
 }
 
-async function signInWithGoogle() {
+async function signInWithGoogle(options = {}) {
     const auth = await ensureAuth();
     const provider = new GoogleAuthProvider();
+    provider.addScope('profile');
     provider.setCustomParameters({ prompt: 'select_account' });
     const credential = await signInWithPopup(auth, provider);
     notifyListeners(credential.user);
+    if (options && typeof options.allowProfilePhoto === 'boolean') {
+        setAllowProfilePhoto(options.allowProfilePhoto);
+    }
     return credential.user;
 }
 
 async function logOut() {
     const auth = await ensureAuth();
+    clearCachedProfilePhoto();
     await signOut(auth);
     notifyListeners(null);
 }
@@ -94,6 +164,66 @@ async function authFetch(input, init = {}) {
         headers.set('Content-Type', 'application/json');
     }
     return fetch(input, { ...init, headers });
+}
+
+async function loadProfilePhotoImage() {
+    if (typeof Image === 'undefined') return null;
+    await ensureAuth().catch(() => null);
+    const user = currentUser;
+    if (!user || !user.uid || !user.photoURL || !getAllowProfilePhoto()) {
+        return null;
+    }
+    if (
+        cachedPhotoUid === user.uid &&
+        cachedPhotoImage &&
+        cachedPhotoImage.complete &&
+        cachedPhotoImage.naturalWidth > 0
+    ) {
+        return cachedPhotoImage;
+    }
+    if (cachedPhotoUid === user.uid && cachedPhotoPromise) {
+        return cachedPhotoPromise;
+    }
+
+    const requestUid = user.uid;
+    cachedPhotoUid = requestUid;
+    cachedPhotoPromise = (async () => {
+        try {
+            const res = await authFetch('/api/me/photo', { cache: 'no-store' });
+            if (!res.ok) return null;
+            const blob = await res.blob();
+            if (!blob || !blob.size || !/^image\//i.test(blob.type)) return null;
+            if (!currentUser || currentUser.uid !== requestUid || !getAllowProfilePhoto()) {
+                return null;
+            }
+            const objectUrl = URL.createObjectURL(blob);
+            const img = await new Promise((resolve) => {
+                const el = new Image();
+                el.decoding = 'async';
+                el.onload = () => resolve(el);
+                el.onerror = () => resolve(null);
+                el.src = objectUrl;
+            });
+            if (!img || !currentUser || currentUser.uid !== requestUid || !getAllowProfilePhoto()) {
+                try { URL.revokeObjectURL(objectUrl); } catch (_) { /* ignore */ }
+                return null;
+            }
+            if (cachedPhotoObjectUrl && cachedPhotoObjectUrl !== objectUrl) {
+                try { URL.revokeObjectURL(cachedPhotoObjectUrl); } catch (_) { /* ignore */ }
+            }
+            cachedPhotoObjectUrl = objectUrl;
+            cachedPhotoImage = img;
+            return img;
+        } catch (_) {
+            return null;
+        } finally {
+            if (cachedPhotoUid === requestUid) {
+                cachedPhotoPromise = null;
+            }
+        }
+    })();
+
+    return cachedPhotoPromise;
 }
 
 async function optionalAuthFetch(input, init = {}) {
@@ -133,7 +263,11 @@ window.TravelAuth = {
     getIdToken,
     authFetch,
     optionalAuthFetch,
-    onAuthChange
+    onAuthChange,
+    getAllowProfilePhoto,
+    setAllowProfilePhoto,
+    onPhotoPrefChange,
+    loadProfilePhotoImage
 };
 
 // Warm up auth state quietly in the background

@@ -3,6 +3,7 @@
   "appId": "1:489230672539:web:14edae9dcd06c563c49c3e",
   "apiKey": "AIzaSyDiK4Nr-0H_Y2165OyI_sWN3Z9HVYX1SUU",
   "authDomain": "gen-lang-client-0859071543.firebaseapp.com",
+  "firestoreDatabaseId": "mytravelrecap",
   "storageBucket": "gen-lang-client-0859071543.firebasestorage.app",
   "messagingSenderId": "489230672539",
   "measurementId": "G-4JTFZY5FGT",

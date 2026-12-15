@@ -26,43 +26,6 @@ const app = express();
 const PORT = Number(process.env['PORT']) || 3000;
 const HOST = '0.0.0.0';
 
-// Proxy Firebase Auth/Firebase resources for the custom authDomain (must run before static & SPA catch-all).
-const FIREBASE_AUTH_HOST = 'gen-lang-client-0859071543.firebaseapp.com';
-const CUSTOM_AUTH_DOMAIN = 'mytravelrecap.com';
-app.use(['/__/auth', '/__/firebase'], async (req: Request, res: Response) => {
-  try {
-    const forwardHeaders: Record<string, string> = {
-      accept: req.headers.accept || '*/*',
-    };
-    if (typeof req.headers['user-agent'] === 'string') {
-      forwardHeaders['user-agent'] = req.headers['user-agent'];
-    }
-    if (typeof req.headers['accept-language'] === 'string') {
-      forwardHeaders['accept-language'] = req.headers['accept-language'];
-    }
-    const upstream = await fetch(
-      `https://${FIREBASE_AUTH_HOST}${req.baseUrl}${req.url}`,
-      {
-        method: req.method,
-        headers: forwardHeaders,
-        redirect: 'manual',
-      },
-    );
-    res.status(upstream.status);
-    for (const h of ['content-type', 'cache-control', 'location']) {
-      const v = upstream.headers.get(h);
-      if (v) res.setHeader(h, v);
-    }
-    if (req.method === 'HEAD') {
-      res.end();
-      return;
-    }
-    res.send(Buffer.from(await upstream.arrayBuffer()));
-  } catch {
-    res.status(502).send('Auth proxy error');
-  }
-});
-
 app.use(express.json({ limit: '128kb' }));
 
 function getMapsApiKey(): string {
@@ -298,32 +261,87 @@ app.use((_req, res, next) => {
   next();
 });
 
-// Public Firebase web configuration for browser sign-in (safe public keys only).
-// Use custom authDomain only when served from mytravelrecap.com so AI Studio preview/dev
-// continues authenticating via firebaseapp.com even before production is republished.
-app.get('/api/auth/config', (req, res) => {
-  const rawHost = String(
-    req.get('x-forwarded-host') || req.get('host') || '',
-  )
-    .split(',')[0]
-    .trim()
-    .toLowerCase()
-    .replace(/:\d+$/, '');
-  const isCustomDomain =
-    rawHost === CUSTOM_AUTH_DOMAIN ||
-    rawHost === `www.${CUSTOM_AUTH_DOMAIN}`;
-
+// Public Firebase web configuration for browser sign-in (safe public keys only)
+app.get('/api/auth/config', (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  res.json({
-    apiKey: publicFirebaseConfig.apiKey,
-    authDomain: isCustomDomain
-      ? CUSTOM_AUTH_DOMAIN
-      : publicFirebaseConfig.authDomain,
-    projectId: publicFirebaseConfig.projectId,
-    storageBucket: publicFirebaseConfig.storageBucket,
-    messagingSenderId: publicFirebaseConfig.messagingSenderId,
-    appId: publicFirebaseConfig.appId,
-  });
+  res.json(publicFirebaseConfig);
+});
+
+const ALLOWED_AVATAR_HOST_RE = /^lh[3-6]\.googleusercontent\.com$|^[a-z0-9-]+\.googleusercontent\.com$/i;
+const ALLOWED_AVATAR_MIME_RE = /^image\/(jpeg|jpg|png|webp|gif)\b/i;
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+
+function normalizeGoogleAvatarUrl(rawUrl: unknown): string | null {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'https:') return null;
+  if (parsed.username || parsed.password) return null;
+  if (parsed.port && parsed.port !== '443') return null;
+  if (!ALLOWED_AVATAR_HOST_RE.test(parsed.hostname)) return null;
+
+  // Request a crisp 512px square portrait when Google returns a small =s96-c thumbnail
+  if (/=s\d+-c$/i.test(parsed.pathname)) {
+    parsed.pathname = parsed.pathname.replace(/=s\d+-c$/i, '=s512-c');
+  }
+  return parsed.toString();
+}
+
+// Authenticated same-origin proxy for the signed-in user's own Google profile photo
+// (prevents HTML5 canvas taint when rendering and exporting the user's Digital Passport PNG)
+app.get('/api/me/photo', requireAuth, async (req: AuthRequest, res: Response) => {
+  const safePhotoUrl = normalizeGoogleAvatarUrl(req.user?.picture);
+  if (!safePhotoUrl) {
+    res.status(404).json({ error: 'No Google profile photo available for this account.' });
+    return;
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    const upstream = await fetch(safePhotoUrl, {
+      method: 'GET',
+      redirect: 'manual',
+      headers: { Accept: 'image/webp,image/png,image/jpeg,*/*;q=0.8' },
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+
+    if (!upstream.ok) {
+      res.status(502).json({ error: 'Could not fetch profile photo.' });
+      return;
+    }
+
+    const contentType = (upstream.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (!ALLOWED_AVATAR_MIME_RE.test(contentType)) {
+      res.status(502).json({ error: 'Unsupported profile photo media type.' });
+      return;
+    }
+
+    const declaredLength = Number(upstream.headers.get('content-length') || '0');
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_AVATAR_BYTES) {
+      res.status(413).json({ error: 'Profile photo exceeds size limit.' });
+      return;
+    }
+
+    const buffer = Buffer.from(await upstream.arrayBuffer());
+    if (!buffer.length || buffer.length > MAX_AVATAR_BYTES) {
+      res.status(502).json({ error: 'Invalid profile photo payload.' });
+      return;
+    }
+
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.status(200).send(buffer);
+  } catch {
+    clearTimeout(timeout);
+    res.status(502).json({ error: 'Profile photo temporarily unavailable.' });
+  }
 });
 
 // Runtime config for opt-in Google Places API availability in dev/preview

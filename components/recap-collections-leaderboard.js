@@ -422,7 +422,8 @@
                 totalDistanceKm: entryOverride.totalDistanceKm || 0,
                 totalVisits: entryOverride.totalVisits || 0,
                 totalTrips: entryOverride.totalTrips || 0,
-                periodLabel: entryOverride.rank ? `Rank #${entryOverride.rank} · All-Time` : 'Verified Record'
+                periodLabel: entryOverride.rank ? `Rank #${entryOverride.rank} · All-Time` : 'Verified Record',
+                useProfilePhoto: Boolean(root.TravelAuth && root.TravelAuth.getAllowProfilePhoto && root.TravelAuth.getAllowProfilePhoto())
             };
         }
 
@@ -438,7 +439,8 @@
             totalTrips: payload.totalTrips || 0,
             periodLabel: state.submittedEntry && state.submittedEntry.rank
                 ? `Rank #${state.submittedEntry.rank} · All-Time`
-                : 'All-Time Record'
+                : 'All-Time Record',
+            useProfilePhoto: Boolean(root.TravelAuth && root.TravelAuth.getAllowProfilePhoto && root.TravelAuth.getAllowProfilePhoto())
         };
     }
 
@@ -458,7 +460,7 @@
         const renderAsync = typeof root.CollectionShareCards.renderDigitalPassportCanvasAsync === 'function'
             ? root.CollectionShareCards.renderDigitalPassportCanvasAsync
             : (ds, th, w, h) => Promise.resolve(root.CollectionShareCards.renderDigitalPassportCanvas(ds, th, w, h));
-        const canvas = await renderAsync(dataset, getActivePosterTheme(), 1080, 1350);
+        const canvas = await renderAsync(dataset, getActivePosterTheme(), 1080, 1920);
         if (!canvas || !state.lightboxDataset) return;
         const slug = String(dataset.holderName || 'traveler').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'traveler';
         state.lightboxFilename = `mytravelrecap-digital-passport-${slug}.png`;
@@ -505,7 +507,7 @@
             const renderAsync = typeof root.CollectionShareCards.renderDigitalPassportCanvasAsync === 'function'
                 ? root.CollectionShareCards.renderDigitalPassportCanvasAsync
                 : (ds, th, w, h) => Promise.resolve(root.CollectionShareCards.renderDigitalPassportCanvas(ds, th, w, h));
-            const canvas = await renderAsync(state.lightboxDataset, getActivePosterTheme(), 1080, 1350);
+            const canvas = await renderAsync(state.lightboxDataset, getActivePosterTheme(), 1080, 1920);
             if (!canvas) return;
             canvas.toBlob((blob) => {
                 if (!blob) return;
@@ -521,6 +523,31 @@
         }
     }
 
+    function syncPassportPhotoControls() {
+        const user = root.TravelAuth ? root.TravelAuth.getUser() : null;
+        const hasPhoto = Boolean(user && user.photoURL);
+        const allowed = Boolean(hasPhoto && root.TravelAuth && root.TravelAuth.getAllowProfilePhoto && root.TravelAuth.getAllowProfilePhoto());
+
+        const signInPhotoBtn = document.getElementById('passport-photo-signin-btn');
+        if (signInPhotoBtn) {
+            signInPhotoBtn.classList.toggle('hidden', Boolean(user));
+        }
+        const lbSignInPhotoBtn = document.getElementById('passport-lightbox-signin-btn');
+        if (lbSignInPhotoBtn) {
+            lbSignInPhotoBtn.classList.toggle('hidden', Boolean(user));
+        }
+
+        [
+            { wrapId: 'passport-photo-toggle-wrap', inputId: 'passport-photo-toggle' },
+            { wrapId: 'passport-lightbox-photo-toggle-wrap', inputId: 'passport-lightbox-photo-toggle' }
+        ].forEach(({ wrapId, inputId }) => {
+            const wrap = document.getElementById(wrapId);
+            const input = document.getElementById(inputId);
+            if (wrap) wrap.classList.toggle('hidden', !hasPhoto);
+            if (input) input.checked = allowed;
+        });
+    }
+
     function renderDigitalPassportUI() {
         const metaEl = document.getElementById('passport-card-meta');
         const dataset = buildPassportDataset(null);
@@ -531,6 +558,7 @@
         if (metaEl) {
             metaEl.textContent = `${countriesCount} ${countriesCount === 1 ? 'Country Stamp' : 'Country Stamps'} · ${dataset.totalStates} Regions · ${totalKm} km${idTag}`;
         }
+        syncPassportPhotoControls();
     }
 
     function renderOptedInLeaderboardPassport(entry) {
@@ -1037,7 +1065,7 @@
             : null;
 
         const W = 1080;
-        const H = cardId === 'digital_passport' ? 1350 : 1920;
+        const H = 1920;
         const canvas = document.createElement('canvas');
         canvas.width = W;
         canvas.height = H;
@@ -1082,10 +1110,23 @@
             const slug = chosen ? chosen.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'country';
             filename = `mytravelrecap-states-${slug}.png`;
         } else if (cardId === 'digital_passport') {
-            const sealImg = typeof root.CollectionShareCards.loadVerifiedSealImage === 'function'
-                ? await root.CollectionShareCards.loadVerifiedSealImage()
-                : null;
-            const passportDataset = sealImg ? { ...dataset, verifiedSealImage: sealImg } : dataset;
+            const [templateImg, sealImg, profilePhotoImg] = await Promise.all([
+                typeof root.CollectionShareCards.loadPassportTemplateImage === 'function'
+                    ? root.CollectionShareCards.loadPassportTemplateImage()
+                    : Promise.resolve(null),
+                typeof root.CollectionShareCards.loadVerifiedSealImage === 'function'
+                    ? root.CollectionShareCards.loadVerifiedSealImage()
+                    : Promise.resolve(null),
+                (dataset.useProfilePhoto !== false && root.TravelAuth && typeof root.TravelAuth.loadProfilePhotoImage === 'function')
+                    ? root.TravelAuth.loadProfilePhotoImage()
+                    : Promise.resolve(null)
+            ]);
+            const passportDataset = {
+                ...dataset,
+                ...(templateImg ? { passportTemplateImage: templateImg } : {}),
+                ...(sealImg ? { verifiedSealImage: sealImg } : {}),
+                ...(profilePhotoImg ? { profilePhotoImage: profilePhotoImg } : {})
+            };
             root.CollectionShareCards.drawDigitalPassportCard(ctx, W, H, passportDataset, theme);
             filename = 'mytravelrecap-digital-passport.png';
         } else {
@@ -1158,13 +1199,62 @@
             }
         });
 
+        const handleProfilePhotoSignIn = async () => {
+            if (!root.TravelAuth || typeof root.TravelAuth.signInWithGoogle !== 'function') return;
+            try {
+                await root.TravelAuth.signInWithGoogle({ allowProfilePhoto: true });
+                syncPassportPhotoControls();
+                if (state.lightboxDataset) {
+                    state.lightboxDataset = buildPassportDataset(state.submittedEntry || null);
+                    renderLightboxImage(state.lightboxDataset);
+                }
+            } catch (_) {
+                // User canceled sign-in popup
+            }
+        };
+
+        ['passport-photo-signin-btn', 'passport-lightbox-signin-btn'].forEach((id) => {
+            const btn = document.getElementById(id);
+            if (btn) btn.addEventListener('click', handleProfilePhotoSignIn);
+        });
+
+        ['passport-photo-toggle', 'passport-lightbox-photo-toggle'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.addEventListener('change', () => {
+                    if (root.TravelAuth && typeof root.TravelAuth.setAllowProfilePhoto === 'function') {
+                        root.TravelAuth.setAllowProfilePhoto(Boolean(el.checked));
+                    }
+                });
+            }
+        });
+
         const bindAuthListener = () => {
             if (!root.TravelAuth) return false;
             root.TravelAuth.onAuthChange(() => {
                 fetchExistingLeaderboardEntryIfSignedIn();
                 renderDigitalPassportUI();
                 renderLeaderboardScoreCardUI();
+                if (state.lightboxDataset) {
+                    state.lightboxDataset = {
+                        ...state.lightboxDataset,
+                        useProfilePhoto: Boolean(root.TravelAuth.getAllowProfilePhoto && root.TravelAuth.getAllowProfilePhoto())
+                    };
+                    renderLightboxImage(state.lightboxDataset);
+                }
             });
+            if (typeof root.TravelAuth.onPhotoPrefChange === 'function') {
+                root.TravelAuth.onPhotoPrefChange(() => {
+                    syncPassportPhotoControls();
+                    if (state.lightboxDataset) {
+                        state.lightboxDataset = {
+                            ...state.lightboxDataset,
+                            useProfilePhoto: Boolean(root.TravelAuth.getAllowProfilePhoto && root.TravelAuth.getAllowProfilePhoto())
+                        };
+                        renderLightboxImage(state.lightboxDataset);
+                    }
+                });
+            }
             return true;
         };
         if (!bindAuthListener()) {

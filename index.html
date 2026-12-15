@@ -1119,15 +1119,25 @@
                         <h3 class="story-headline font-poster text-3xl sm:text-5xl font-extrabold poster-ink">Digital Passport</h3>
                         <p id="passport-card-meta" class="font-atlas-mono tabular-nums text-xs sm:text-sm poster-ink-muted">0 Country Stamps · 0 Regions</p>
                         <p class="text-sm poster-ink-muted max-w-md mx-auto leading-relaxed">
-                            Your custom Instagram-ready travel passbook with geometric country stamps, verified holographic seal, and scannable leaderboard QR code.
+                            Your custom luxury travel passbook with your profile portrait, stamped Verified Traveler seal, geometric country stamps, and scannable leaderboard QR code.
                         </p>
-                        <div class="pt-3">
+                        <div class="pt-3 flex flex-col items-center gap-3">
                             <button type="button" id="passport-card-preview-btn"
                                 class="landing-primary-btn inline-flex items-center justify-center gap-2.5 rounded-xl px-6 py-3.5 text-sm sm:text-base font-semibold cursor-pointer transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
                                 aria-label="Preview full Digital Passport passbook image">
                                 <span class="material-icons-round text-lg" aria-hidden="true">menu_book</span>
                                 <span>Preview Digital Passport</span>
                             </button>
+                            <button type="button" id="passport-photo-signin-btn"
+                                class="earth-action-btn inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold border cursor-pointer">
+                                <span class="material-icons-round text-sm" aria-hidden="true">account_circle</span>
+                                <span>Sign in with Google to add profile photo</span>
+                            </button>
+                            <label id="passport-photo-toggle-wrap"
+                                class="hidden inline-flex items-center gap-2 text-xs poster-ink-muted cursor-pointer select-none">
+                                <input type="checkbox" id="passport-photo-toggle" class="accent-amber-500 cursor-pointer" checked />
+                                <span>Include my Google profile photo</span>
+                            </label>
                         </div>
                     </div>
                 </div>
@@ -1426,6 +1436,16 @@
                 alt="Digital Passport Passbook"
                 class="max-h-[82vh] max-w-[92vw] w-auto h-auto object-contain rounded-2xl shadow-2xl select-none" />
             <div class="fixed top-4 right-4 flex items-center gap-2 z-[510]">
+                <button type="button" id="passport-lightbox-signin-btn"
+                    class="earth-action-btn inline-flex items-center gap-1.5 px-3 py-2 rounded-full border text-xs font-semibold cursor-pointer">
+                    <span class="material-icons-round text-sm" aria-hidden="true">account_circle</span>
+                    <span>Add Google photo</span>
+                </button>
+                <label id="passport-lightbox-photo-toggle-wrap"
+                    class="hidden earth-action-btn inline-flex items-center gap-2 px-3 py-2 rounded-full border text-xs font-semibold cursor-pointer select-none">
+                    <input type="checkbox" id="passport-lightbox-photo-toggle" class="accent-amber-500 cursor-pointer" checked />
+                    <span>Profile photo</span>
+                </label>
                 <button type="button" id="passport-lightbox-download"
                     class="earth-action-btn inline-flex items-center justify-center w-10 h-10 rounded-full border cursor-pointer"
                     aria-label="Save Digital Passport PNG" title="Save PNG">
@@ -1448,9 +1468,9 @@
     <script src="components/map-poster-themes.js?v=20261213g"></script>
     <script src="components/trip-explorer.js?v=20261213g"></script>
     <script src="components/qr-canvas.js?v=20261213g"></script>
-    <script src="components/collection-share-cards.js?v=20261214g"></script>
-    <script type="module" src="components/firebase-auth-client.js?v=20261213g"></script>
-    <script src="components/recap-collections-leaderboard.js?v=20261214f"></script>
+    <script src="components/collection-share-cards.js?v=20261214j"></script>
+    <script type="module" src="components/firebase-auth-client.js?v=20261214j"></script>
+    <script src="components/recap-collections-leaderboard.js?v=20261214j"></script>
     <script src="script.js?v=20261214d"></script>
 </body>
 

@@ -500,12 +500,12 @@
         switch (sortKey) {
             case 'countries':
                 return [
-                    { key: 'flags', label: 'Flags', align: 'left', responsive: 'hidden sm:table-cell', render: (e) => createFlagsStrip(e.countryCodes, 6) },
+                    { key: 'flags', label: 'Flags', align: 'left', render: (e) => createFlagsStrip(e.countryCodes, 6, true) },
                     { key: 'countries', label: 'Countries', align: 'right', accent: true, render: (e) => String(e.countriesCount) },
-                    { key: 'worldPct', label: 'World %', align: 'right', responsive: 'hidden md:table-cell', render: (e) => `${computeDerivedMetrics(e).worldPct.toFixed(1)}%` },
-                    { key: 'continents', label: 'Continents', align: 'right', responsive: 'hidden lg:table-cell', render: (e) => { const c = countContinents(e.countryCodes); return c > 0 ? `${c} / 6` : '—'; } },
-                    { key: 'states', label: 'States', align: 'right', responsive: 'hidden sm:table-cell', render: (e) => String(e.statesCount) },
-                    { key: 'distance', label: 'Distance', align: 'right', responsive: 'hidden xl:table-cell', render: (e) => formatDistance(e.totalDistanceKm) }
+                    { key: 'worldPct', label: 'World %', align: 'right', render: (e) => `${computeDerivedMetrics(e).worldPct.toFixed(1)}%` },
+                    { key: 'continents', label: 'Continents', align: 'right', render: (e) => { const c = countContinents(e.countryCodes); return c > 0 ? `${c} / 6` : '—'; } },
+                    { key: 'states', label: 'States', align: 'right', render: (e) => String(e.statesCount) },
+                    { key: 'distance', label: 'Distance', align: 'right', render: (e) => formatDistance(e.totalDistanceKm) }
                 ];
             case 'states': {
                 const activeCountry = getActiveStatesCountry();
@@ -514,18 +514,17 @@
                     const shortLabel = cLabel.length > 14 ? activeCountry : cLabel;
                     const totalInCountry = getCountryTotalStatesByCode(activeCountry);
                     const cols = [
-                        { key: 'countryBadge', label: 'Country', align: 'left', responsive: 'hidden sm:table-cell', render: () => createSingleCountryBadge(activeCountry) },
+                        { key: 'countryBadge', label: 'Country', align: 'left', render: () => createSingleCountryBadge(activeCountry) },
                         { key: 'countryStates', label: `${shortLabel} States`, align: 'right', accent: true, render: (e) => String(getCountryStatesCount(e, activeCountry)) }
                     ];
                     if (totalInCountry) {
                         cols.push(
-                            { key: 'ofTotal', label: 'Of Total', align: 'right', responsive: 'hidden sm:table-cell', render: (e) => `${getCountryStatesCount(e, activeCountry)} / ${totalInCountry}` },
-                            { key: 'coverage', label: 'Coverage', align: 'right', responsive: 'hidden md:table-cell', render: (e) => `${Math.min(100, (getCountryStatesCount(e, activeCountry) / totalInCountry) * 100).toFixed(1)}%` },
+                            { key: 'ofTotal', label: 'Of Total', align: 'right', render: (e) => `${getCountryStatesCount(e, activeCountry)} / ${totalInCountry}` },
+                            { key: 'coverage', label: 'Coverage', align: 'right', render: (e) => `${Math.min(100, (getCountryStatesCount(e, activeCountry) / totalInCountry) * 100).toFixed(1)}%` },
                             {
                                 key: 'remaining',
                                 label: 'Remaining',
                                 align: 'right',
-                                responsive: 'hidden lg:table-cell',
                                 render: (e) => {
                                     const rem = Math.max(0, totalInCountry - getCountryStatesCount(e, activeCountry));
                                     return rem === 0 ? 'Complete!' : `${rem} left`;
@@ -537,48 +536,47 @@
                             key: 'period',
                             label: 'Period',
                             align: 'right',
-                            responsive: 'hidden md:table-cell',
                             render: (e) => (e.year || currentYear) ? String(e.year || currentYear) : `${e.yearsSpan}y`
                         });
                     }
                     return cols;
                 }
                 return [
-                    { key: 'flags', label: 'Flags', align: 'left', responsive: 'hidden sm:table-cell', render: (e) => createFlagsStrip(e.countryCodes, 5) },
+                    { key: 'flags', label: 'Flags', align: 'left', render: (e) => createFlagsStrip(e.countryCodes, 5, true) },
                     { key: 'states', label: 'States', align: 'right', accent: true, render: (e) => String(e.statesCount) },
-                    { key: 'topCountry', label: 'Top Country', align: 'right', responsive: 'hidden md:table-cell', render: (e) => (e.topCountryStates > 0 && e.topStatesCountryCode) ? `${getCountryLabelByCode(e.topStatesCountryCode)} (${e.topCountryStates})` : '—' },
-                    { key: 'perCountry', label: 'By Country', align: 'right', responsive: 'hidden lg:table-cell', render: (e) => formatStatesByCountryBreakdown(e, 3) },
-                    { key: 'countries', label: 'Countries', align: 'right', responsive: 'hidden sm:table-cell', render: (e) => String(e.countriesCount) },
-                    { key: 'distance', label: 'Distance', align: 'right', responsive: 'hidden xl:table-cell', render: (e) => formatDistance(e.totalDistanceKm) }
+                    { key: 'topCountry', label: 'Top Country', align: 'right', render: (e) => (e.topCountryStates > 0 && e.topStatesCountryCode) ? `${getCountryLabelByCode(e.topStatesCountryCode)} (${e.topCountryStates})` : '—' },
+                    { key: 'perCountry', label: 'By Country', align: 'right', render: (e) => formatStatesByCountryBreakdown(e, 3) },
+                    { key: 'countries', label: 'Countries', align: 'right', render: (e) => String(e.countriesCount) },
+                    { key: 'distance', label: 'Distance', align: 'right', render: (e) => formatDistance(e.totalDistanceKm) }
                 ];
             }
             case 'trips':
                 return [
                     { key: 'trips', label: 'Trips', align: 'right', accent: true, render: (e) => e.totalTrips.toLocaleString() },
-                    { key: 'tripDays', label: 'Trip Days', align: 'right', responsive: 'hidden sm:table-cell', render: (e) => formatOptionalInt(e.tripDays, ' d') },
+                    { key: 'tripDays', label: 'Trip Days', align: 'right', render: (e) => formatOptionalInt(e.tripDays, ' d') },
                     { key: 'longestTripDays', label: 'Longest Trip', align: 'right', render: (e) => e.longestTripDays > 0 ? `${e.longestTripDays}d${e.longestTripKm > 0 ? ` · ${formatDistance(e.longestTripKm)}` : ''}` : '—' },
-                    { key: 'tripsDistance', label: 'Trip Distance', align: 'right', responsive: 'hidden md:table-cell', render: (e) => formatOptionalDistance(e.tripsDistanceKm) },
-                    { key: 'avgTrip', label: 'Avg Days', align: 'right', responsive: 'hidden lg:table-cell', render: (e) => (e.totalTrips > 0 && e.tripDays > 0) ? `${(e.tripDays / e.totalTrips).toFixed(1)}d` : '—' },
-                    { key: 'countries', label: 'Countries', align: 'right', responsive: 'hidden xl:table-cell', render: (e) => String(e.countriesCount) }
+                    { key: 'tripsDistance', label: 'Trip Distance', align: 'right', render: (e) => formatOptionalDistance(e.tripsDistanceKm) },
+                    { key: 'avgTrip', label: 'Avg Days', align: 'right', render: (e) => (e.totalTrips > 0 && e.tripDays > 0) ? `${(e.tripDays / e.totalTrips).toFixed(1)}d` : '—' },
+                    { key: 'countries', label: 'Countries', align: 'right', render: (e) => String(e.countriesCount) }
                 ];
             case 'co2':
                 return [
                     { key: 'co2', label: 'CO₂ Saved', align: 'right', accent: true, render: (e) => `${Math.round(e.co2SavedKg).toLocaleString()} kg` },
                     { key: 'walkingKm', label: 'Walk & Run', align: 'right', render: (e) => formatOptionalDistance(e.walkingKm) },
-                    { key: 'cyclingKm', label: 'Cycling', align: 'right', responsive: 'hidden sm:table-cell', render: (e) => formatOptionalDistance(e.cyclingKm) },
-                    { key: 'longestWalk', label: 'Longest Walk', align: 'right', responsive: 'hidden md:table-cell', render: (e) => formatOptionalDistance(e.longestWalkKm, 1) },
-                    { key: 'treesEq', label: 'Trees Eq./yr', align: 'right', responsive: 'hidden lg:table-cell', render: (e) => { const t = computeDerivedMetrics(e).treesEq; return t > 0 ? `≈${t.toLocaleString()}` : '—'; } },
-                    { key: 'transitKm', label: 'Transit', align: 'right', responsive: 'hidden xl:table-cell', render: (e) => formatOptionalDistance(e.transitKm) }
+                    { key: 'cyclingKm', label: 'Cycling', align: 'right', render: (e) => formatOptionalDistance(e.cyclingKm) },
+                    { key: 'longestWalk', label: 'Longest Walk', align: 'right', render: (e) => formatOptionalDistance(e.longestWalkKm, 1) },
+                    { key: 'treesEq', label: 'Trees Eq./yr', align: 'right', render: (e) => { const t = computeDerivedMetrics(e).treesEq; return t > 0 ? `≈${t.toLocaleString()}` : '—'; } },
+                    { key: 'transitKm', label: 'Transit', align: 'right', render: (e) => formatOptionalDistance(e.transitKm) }
                 ];
             case 'distance':
             default:
                 return [
                     { key: 'distance', label: 'Distance', align: 'right', accent: true, render: (e) => formatDistance(e.totalDistanceKm) },
-                    { key: 'flying', label: 'Flying', align: 'right', responsive: 'hidden sm:table-cell', render: (e) => e.flyingKm > 0 ? `${formatDistance(e.flyingKm)}${e.flightsCount > 0 ? ` (${e.flightsCount})` : ''}` : '—' },
-                    { key: 'driving', label: 'Driving', align: 'right', responsive: 'hidden md:table-cell', render: (e) => formatOptionalDistance(e.drivingKm) },
-                    { key: 'transit', label: 'Transit', align: 'right', responsive: 'hidden lg:table-cell', render: (e) => formatOptionalDistance(e.transitKm) },
-                    { key: 'longestDrive', label: 'Longest Drive', align: 'right', responsive: 'hidden xl:table-cell', render: (e) => formatOptionalDistance(e.longestDriveKm, 1) },
-                    { key: 'countries', label: 'Countries', align: 'right', responsive: 'hidden sm:table-cell', render: (e) => String(e.countriesCount) }
+                    { key: 'flying', label: 'Flying', align: 'right', render: (e) => e.flyingKm > 0 ? `${formatDistance(e.flyingKm)}${e.flightsCount > 0 ? ` (${e.flightsCount})` : ''}` : '—' },
+                    { key: 'driving', label: 'Driving', align: 'right', render: (e) => formatOptionalDistance(e.drivingKm) },
+                    { key: 'transit', label: 'Transit', align: 'right', render: (e) => formatOptionalDistance(e.transitKm) },
+                    { key: 'longestDrive', label: 'Longest Drive', align: 'right', render: (e) => formatOptionalDistance(e.longestDriveKm, 1) },
+                    { key: 'countries', label: 'Countries', align: 'right', render: (e) => String(e.countriesCount) }
                 ];
         }
     }
@@ -607,16 +605,16 @@
         return wrap;
     }
 
-    function createFlagsStrip(codes, maxCount = 6) {
+    function createFlagsStrip(codes, maxCount = 6, nowrap = false) {
         const wrap = document.createElement('div');
-        wrap.className = 'inline-flex items-center gap-1.5 flex-wrap';
+        wrap.className = `inline-flex items-center gap-1.5 ${nowrap ? 'flex-nowrap whitespace-nowrap' : 'flex-wrap'}`;
         const list = Array.isArray(codes) ? codes : [];
         list.slice(0, maxCount).forEach((code) => {
             wrap.appendChild(createFlagNode(code, 22, 15, 3));
         });
         if (list.length > maxCount) {
             const more = document.createElement('span');
-            more.className = 'font-atlas-mono text-[11px] poster-ink-muted';
+            more.className = 'font-atlas-mono text-[11px] poster-ink-muted whitespace-nowrap';
             more.textContent = `+${list.length - maxCount}`;
             wrap.appendChild(more);
         }
@@ -658,7 +656,8 @@
             totalVisits: entry.totalVisits || 0,
             totalTrips: entry.totalTrips || 0,
             periodLabel: `Rank #${entry.rank || 1} · ${activePeriod ? activePeriod : 'All-Time'}`,
-            holderName: entry.displayName || 'Traveler'
+            holderName: entry.displayName || 'Traveler',
+            useProfilePhoto: Boolean(window.TravelAuth && window.TravelAuth.getAllowProfilePhoto && window.TravelAuth.getAllowProfilePhoto())
         };
     }
 
@@ -691,7 +690,7 @@
         const renderAsync = typeof window.CollectionShareCards.renderDigitalPassportCanvasAsync === 'function'
             ? window.CollectionShareCards.renderDigitalPassportCanvasAsync
             : (ds, th, w, h) => Promise.resolve(window.CollectionShareCards.renderDigitalPassportCanvas(ds, th, w, h));
-        const canvas = await renderAsync(dataset, getActivePassportTheme(), 1080, 1350);
+        const canvas = await renderAsync(dataset, getActivePassportTheme(), 1080, 1920);
         if (!canvas || !modalEntry || modalEntry.id !== entry.id) return;
         canvas.toBlob((blob) => {
             if (!blob || !modalEntry || modalEntry.id !== entry.id) return;
@@ -709,8 +708,15 @@
         }
     }
 
+    function isOwnedPassportEntry(entry) {
+        if (!entry) return false;
+        if (entry.isCurrentUser) return true;
+        if (currentUserEntry && Number(entry.id) === Number(currentUserEntry.id)) return true;
+        return false;
+    }
+
     function openPassportModal(entry) {
-        if (!entry) return;
+        if (!isOwnedPassportEntry(entry)) return;
         modalEntry = entry;
         const modal = document.getElementById('lb-passport-modal');
         if (modal) modal.classList.remove('hidden');
@@ -728,7 +734,7 @@
     }
 
     async function downloadPassportPng(entry) {
-        if (!entry) return;
+        if (!isOwnedPassportEntry(entry)) return;
         const slug = String(entry.displayName || 'traveler').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'traveler';
         const yearSuffix = (entry.year || currentYear) ? `-${entry.year || currentYear}` : '';
         const filename = `mytravelrecap-passport-${slug}${entry.id ? `-id${entry.id}` : ''}${yearSuffix}.png`;
@@ -753,7 +759,7 @@
             buildPassportDatasetForEntry(entry),
             getActivePassportTheme(),
             1080,
-            1350
+            1920
         );
         if (!canvas) return;
         canvas.toBlob((blob) => {
@@ -1020,6 +1026,10 @@
         const rankLineEl = document.getElementById('lb-spotlight-rank-line');
         const statsGrid = document.getElementById('lb-spotlight-stats-grid');
         const flagsEl = document.getElementById('lb-spotlight-flags');
+        const spotlightPassportBtn = document.getElementById('lb-spotlight-passport-btn');
+        if (spotlightPassportBtn) {
+            spotlightPassportBtn.classList.toggle('hidden', !isOwnedPassportEntry(entry));
+        }
 
         if (kickerEl) {
             const periodTag = entry.year || currentYear ? ` · ${entry.year || currentYear}` : ' · ALL-TIME';
@@ -1192,13 +1202,6 @@
                 bottomRow.appendChild(idBadge);
             }
 
-            const passportBtn = document.createElement('button');
-            passportBtn.type = 'button';
-            passportBtn.className = 'earth-action-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border whitespace-nowrap shrink-0 cursor-pointer';
-            passportBtn.innerHTML = '<span class="material-icons-round text-xs" aria-hidden="true">badge</span><span>Passport</span>';
-            passportBtn.addEventListener('click', () => openPassportModal(entry));
-            bottomRow.appendChild(passportBtn);
-
             card.addEventListener('mouseenter', () => syncGlobeCountriesFromLeaderboard(entry));
 
             card.appendChild(topRow);
@@ -1216,29 +1219,26 @@
         tr.className = 'border-b border-current/15 text-xs font-semibold poster-ink-muted';
 
         const thRank = document.createElement('th');
-        thRank.className = 'py-3.5 pl-5 pr-3 w-16';
+        thRank.className = 'py-3 sm:py-3.5 pl-4 sm:pl-5 pr-2.5 sm:pr-3 w-14 sm:w-16 whitespace-nowrap';
         thRank.textContent = 'Rank';
         tr.appendChild(thRank);
 
         const thTraveler = document.createElement('th');
-        thTraveler.className = 'py-3.5 px-3';
+        thTraveler.className = 'py-3 sm:py-3.5 px-2.5 sm:px-3 min-w-[155px] sm:min-w-[190px] whitespace-nowrap';
         thTraveler.textContent = 'Traveler';
         tr.appendChild(thTraveler);
 
-        columns.forEach((col) => {
+        columns.forEach((col, idx) => {
             const th = document.createElement('th');
             const alignCls = col.align === 'left' ? 'text-left' : 'text-right';
-            const respCls = col.responsive ? ` ${col.responsive}` : '';
             const accentCls = col.accent ? ' poster-accent' : '';
-            th.className = `py-3.5 px-3 ${alignCls} whitespace-nowrap${respCls}${accentCls}`;
+            const padCls = idx === columns.length - 1
+                ? 'pl-2.5 sm:pl-3 pr-4 sm:pr-5'
+                : 'px-2.5 sm:px-3';
+            th.className = `py-3 sm:py-3.5 ${padCls} ${alignCls} whitespace-nowrap${accentCls}`;
             th.textContent = col.label;
             tr.appendChild(th);
         });
-
-        const thPassport = document.createElement('th');
-        thPassport.className = 'py-3.5 pl-2 pr-5 text-right';
-        thPassport.textContent = 'Passport';
-        tr.appendChild(thPassport);
 
         thead.appendChild(tr);
     }
@@ -1305,12 +1305,12 @@
             tr.addEventListener('mouseenter', () => syncGlobeCountriesFromLeaderboard(entry));
 
             const tdRank = document.createElement('td');
-            tdRank.className = 'py-3.5 pl-5 pr-3 font-atlas-mono tabular-nums font-bold whitespace-nowrap';
+            tdRank.className = 'py-3 sm:py-3.5 pl-4 sm:pl-5 pr-2.5 sm:pr-3 font-atlas-mono tabular-nums font-bold whitespace-nowrap';
             if (entry.rank <= 3) tdRank.classList.add('poster-accent');
             tdRank.textContent = `#${entry.rank}`;
 
             const tdName = document.createElement('td');
-            tdName.className = 'py-3.5 px-3 max-w-[230px]';
+            tdName.className = 'py-3 sm:py-3.5 px-2.5 sm:px-3 min-w-[155px] max-w-[200px] sm:max-w-[230px]';
             const nameBtn = document.createElement('button');
             nameBtn.type = 'button';
             nameBtn.className = 'font-poster font-bold poster-ink truncate max-w-full text-left hover:underline cursor-pointer block';
@@ -1326,12 +1326,14 @@
             tr.appendChild(tdRank);
             tr.appendChild(tdName);
 
-            columns.forEach((col) => {
+            columns.forEach((col, idx) => {
                 const td = document.createElement('td');
-                const alignCls = col.align === 'left' ? '' : ' text-right font-atlas-mono tabular-nums whitespace-nowrap';
-                const respCls = col.responsive ? ` ${col.responsive}` : '';
+                const alignCls = col.align === 'left' ? ' whitespace-nowrap' : ' text-right font-atlas-mono tabular-nums whitespace-nowrap';
                 const accentCls = col.accent ? ' font-bold poster-accent' : '';
-                td.className = `py-3.5 px-3${alignCls}${respCls}${accentCls}`;
+                const padCls = idx === columns.length - 1
+                    ? 'pl-2.5 sm:pl-3 pr-4 sm:pr-5'
+                    : 'px-2.5 sm:px-3';
+                td.className = `py-3 sm:py-3.5 ${padCls}${alignCls}${accentCls}`;
                 const rendered = col.render(entry);
                 if (rendered instanceof Node) {
                     td.appendChild(rendered);
@@ -1341,33 +1343,20 @@
                 tr.appendChild(td);
             });
 
-            const tdPassport = document.createElement('td');
-            tdPassport.className = 'py-3.5 pl-2 pr-5 text-right whitespace-nowrap';
-            const passBtn = document.createElement('button');
-            passBtn.type = 'button';
-            passBtn.className = 'earth-action-btn inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer';
-            passBtn.title = `View ${entry.displayName}'s Digital Passport`;
-            passBtn.innerHTML = '<span class="material-icons-round text-sm" aria-hidden="true">badge</span><span class="hidden sm:inline">Passport</span>';
-            passBtn.addEventListener('click', () => openPassportModal(entry));
-            tdPassport.appendChild(passBtn);
-
-            tr.appendChild(tdPassport);
             tbody.appendChild(tr);
         });
     }
 
     function renderMyRankBanner(entry) {
         currentUserEntry = entry || null;
+        if (modalEntry && !isOwnedPassportEntry(modalEntry)) {
+            closePassportModal();
+        }
         const banner = document.getElementById('lb-my-rank-banner');
         const rankNum = document.getElementById('lb-my-rank-number');
         const kickerEl = document.getElementById('lb-my-rank-kicker');
         const nameEl = document.getElementById('lb-my-rank-name');
         const summaryEl = document.getElementById('lb-my-rank-summary');
-        const shareBtn = document.getElementById('taskbar-share');
-
-        if (shareBtn) {
-            shareBtn.classList.toggle('hidden', !(spotlightEntry || currentUserEntry || latestEntries.length));
-        }
 
         if (!banner) return;
         // Hide duplicate banner if the spotlight card is already showcasing this exact user
@@ -1421,8 +1410,8 @@
                     : `Travelers ranked by states & regions explored in ${cName} across all time.`;
             } else {
                 subtitleEl.textContent = currentYear
-                    ? `Highest ${currentYear} travel records & verified Digital Passports from opted-in travelers.`
-                    : 'All-time highest records & verified Digital Passports from opted-in travelers.';
+                    ? `Highest ${currentYear} travel records from opted-in travelers.`
+                    : 'All-time highest travel records from opted-in travelers.';
             }
         }
         if (loadingEl) loadingEl.classList.remove('hidden');
@@ -1455,8 +1444,9 @@
             latestEntries = entries;
             const matchedSpotlight = data.selectedUserEntry
                 || (selectedUserId ? entries.find((e) => Number(e.id) === selectedUserId) || null : null);
+            currentUserEntry = data.currentUserEntry || null;
             renderSpotlight(matchedSpotlight, Boolean(selectedUserId));
-            renderMyRankBanner(data.currentUserEntry || null);
+            renderMyRankBanner(currentUserEntry);
             renderPodium(entries);
             renderTable(entries);
             syncGlobeCountriesFromLeaderboard();
@@ -1485,11 +1475,42 @@
             btn.setAttribute('aria-label', btn.title);
         };
 
+        const syncProfilePhotoToggles = (user) => {
+            const hasPhoto = Boolean(user && user.photoURL);
+            const allowed = Boolean(hasPhoto && window.TravelAuth && window.TravelAuth.getAllowProfilePhoto());
+            [
+                { wrapId: 'lb-my-photo-toggle-wrap', inputId: 'lb-my-photo-toggle' },
+                { wrapId: 'lb-modal-photo-toggle-wrap', inputId: 'lb-modal-photo-toggle' }
+            ].forEach(({ wrapId, inputId }) => {
+                const wrap = document.getElementById(wrapId);
+                const input = document.getElementById(inputId);
+                if (wrap) wrap.classList.toggle('hidden', !hasPhoto);
+                if (input) input.checked = allowed;
+            });
+        };
+
         const bindAuth = () => {
             if (!window.TravelAuth) return false;
             window.TravelAuth.onAuthChange((user) => {
                 updateAuthUI(user);
+                syncProfilePhotoToggles(user);
                 loadLeaderboard();
+            });
+            if (typeof window.TravelAuth.onPhotoPrefChange === 'function') {
+                window.TravelAuth.onPhotoPrefChange(() => {
+                    syncProfilePhotoToggles(window.TravelAuth.getUser());
+                    refreshRenderedPassbooks();
+                });
+            }
+            ['lb-my-photo-toggle', 'lb-modal-photo-toggle'].forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.addEventListener('change', () => {
+                        if (window.TravelAuth && typeof window.TravelAuth.setAllowProfilePhoto === 'function') {
+                            window.TravelAuth.setAllowProfilePhoto(Boolean(el.checked));
+                        }
+                    });
+                }
             });
             btn.addEventListener('click', async () => {
                 try {
@@ -1588,14 +1609,6 @@
             topBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
         }
 
-        const shareBtn = document.getElementById('taskbar-share');
-        if (shareBtn) {
-            shareBtn.addEventListener('click', () => {
-                const target = spotlightEntry || currentUserEntry || latestEntries[0];
-                if (target) openPassportModal(target);
-            });
-        }
-
         const myThumbBtn = document.getElementById('lb-my-passport-thumb-btn');
         if (myThumbBtn) {
             myThumbBtn.addEventListener('click', () => {
@@ -1622,7 +1635,7 @@
         const spotlightPassBtn = document.getElementById('lb-spotlight-passport-btn');
         if (spotlightPassBtn) {
             spotlightPassBtn.addEventListener('click', () => {
-                if (spotlightEntry) openPassportModal(spotlightEntry);
+                if (isOwnedPassportEntry(spotlightEntry)) openPassportModal(spotlightEntry);
             });
         }
 

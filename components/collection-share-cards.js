@@ -1521,40 +1521,71 @@
     let verifiedSealImgCache = null;
     let verifiedSealImgPromise = null;
 
-    function loadVerifiedSealImage() {
-        if (verifiedSealImgCache && verifiedSealImgCache.complete && verifiedSealImgCache.naturalWidth > 0) {
-            return Promise.resolve(verifiedSealImgCache);
+    const PASSPORT_TEMPLATE_IMAGE_CANDIDATES = [
+        '/assets/aistudio/Gemini_Generated_Image_8wh3z78wh3z78wh3_7c17fd84.png',
+        '/public/assets/aistudio/Gemini_Generated_Image_8wh3z78wh3z78wh3_7c17fd84.png'
+    ];
+    let passportTemplateImgCache = null;
+    let passportTemplateImgPromise = null;
+
+    function loadImageFromCandidates(candidates, getCache, setCache, getPromise, setPromise) {
+        const cached = getCache();
+        if (cached && cached.complete && cached.naturalWidth > 0) {
+            return Promise.resolve(cached);
         }
-        if (verifiedSealImgPromise) return verifiedSealImgPromise;
+        const existingPromise = getPromise();
+        if (existingPromise) return existingPromise;
         if (typeof Image === 'undefined') return Promise.resolve(null);
 
-        verifiedSealImgPromise = new Promise((resolve) => {
+        const p = new Promise((resolve) => {
             let idx = 0;
             const tryNext = () => {
-                if (idx >= VERIFIED_SEAL_IMAGE_CANDIDATES.length) {
-                    verifiedSealImgPromise = null;
+                if (idx >= candidates.length) {
+                    setPromise(null);
                     resolve(null);
                     return;
                 }
                 const img = new Image();
                 img.decoding = 'async';
                 img.onload = () => {
-                    verifiedSealImgCache = img;
+                    setCache(img);
                     resolve(img);
                 };
                 img.onerror = () => {
                     idx += 1;
                     tryNext();
                 };
-                img.src = VERIFIED_SEAL_IMAGE_CANDIDATES[idx];
+                img.src = candidates[idx];
             };
             tryNext();
         });
-        return verifiedSealImgPromise;
+        setPromise(p);
+        return p;
     }
 
-    // Start preloading the holographic Verified Traveler seal in browser environments
+    function loadVerifiedSealImage() {
+        return loadImageFromCandidates(
+            VERIFIED_SEAL_IMAGE_CANDIDATES,
+            () => verifiedSealImgCache,
+            (img) => { verifiedSealImgCache = img; },
+            () => verifiedSealImgPromise,
+            (p) => { verifiedSealImgPromise = p; }
+        );
+    }
+
+    function loadPassportTemplateImage() {
+        return loadImageFromCandidates(
+            PASSPORT_TEMPLATE_IMAGE_CANDIDATES,
+            () => passportTemplateImgCache,
+            (img) => { passportTemplateImgCache = img; },
+            () => passportTemplateImgPromise,
+            (p) => { passportTemplateImgPromise = p; }
+        );
+    }
+
+    // Start preloading the passport template & Verified Traveler seal in browser environments
     if (typeof window !== 'undefined' && typeof Image !== 'undefined') {
+        loadPassportTemplateImage();
         loadVerifiedSealImage();
     }
 
@@ -2030,15 +2061,41 @@
         return clean.slice(0, 22);
     }
 
+    function drawCoverImage(ctx, img, x, y, w, h) {
+        const iw = img.naturalWidth || img.width || 1;
+        const ih = img.naturalHeight || img.height || 1;
+        const scale = Math.max(w / iw, h / ih);
+        const drawW = iw * scale;
+        const drawH = ih * scale;
+        const dx = x + (w - drawW) / 2;
+        const dy = y + (h - drawH) / 2;
+        ctx.drawImage(img, dx, dy, drawW, drawH);
+    }
+
+    function getTravelerInitials(fullName) {
+        const parts = String(fullName || 'GT')
+            .trim()
+            .replace(/[^A-Za-z0-9\s]/g, ' ')
+            .split(/\s+/)
+            .filter(Boolean);
+        if (parts.length >= 2) {
+            return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+        }
+        if (parts.length === 1) {
+            return parts[0].slice(0, 2).toUpperCase();
+        }
+        return 'TR';
+    }
+
     /**
-     * 3. DIGITAL PASSPORT PASSBOOK — INSTAGRAM POST SIZE ONLY (4:5 — 1080x1350)
-     * Inspired by luxury cream-and-navy notched boarding-pass / digital travel passbooks:
-     *  - Warm cream backdrop with soft floating shadow & side semicircular tear notches
-     *  - Deep diplomatic navy header banner with gold mytravelrecap.com wordmark
-     *  - Holographic Verified Traveler seal image on the left alongside clean 2-column traveler stats & blue-ink signature
-     *  - Perforated "GLOBAL ENTRY & VISA RECORD" seam
+     * 3. DIGITAL PASSPORT PASSBOOK — 9:16 LUXURY TEMPLATE (1080x1920)
+     * Uses the bespoke gold-and-navy guilloché notched passbook template:
+     *  - Top navy guilloché banner with baked-in gold airplane icon + mytravelrecap.com wordmark & calendar year imprint
+     *  - Upper-left framed Google profile portrait photo with the Verified Traveler seal stamped over its bottom-right corner
+     *  - Clean 2-column traveler stats & blue-ink cursive signature
+     *  - Baked-in metallic gold perforated ribbon seam with "<YEAR> ENTRY & VISA RECORD"
      *  - Randomized geometric rubber-inked customs stamps across 14 polygon & circular silhouettes
-     *  - Scannable QR code (opens exact user stats via /leaderboard?userId=<id>) + barcode + ICAO MRZ + gold bottom tab
+     *  - Scannable QR code (opens exact user stats via /leaderboard?userId=<id>) + barcode + ICAO MRZ + bottom gold tab
      */
     function drawDigitalPassportCard(ctx, W, H, dataset, _theme) {
         const countries = Array.isArray(dataset.countries) ? dataset.countries : [];
@@ -2061,179 +2118,243 @@
         const primaryCode = (primaryCountry && primaryCountry.code ? primaryCountry.code : 'WLD').toUpperCase();
         const primaryName = (primaryCountry && primaryCountry.name ? primaryCountry.name : 'WORLDWIDE').toUpperCase();
 
-        // Warm archival passbook palette (directly honoring the reference aesthetic)
-        const studioBgCenter = '#FDFBF5';
-        const studioBgEdge = '#EFE9DC';
         const cardPaper = '#FAF6EC';
         const navyTop = '#1B365A';
         const navyBottom = '#142946';
         const goldMain = '#C6A258';
-        const goldLight = '#D7B977';
-        const goldText = '#D1AE64';
+        const goldLight = '#E2C47F';
+        const goldText = '#DFC078';
         const inkDark = '#181A1F';
         const inkMuted = '#5B554C';
         const signatureBlue = '#1D4E89';
 
-        ctx.save();
-
-        // 1. Warm Ivory Studio Background (4:5 Instagram Post 1080x1350)
-        const bgGrad = ctx.createRadialGradient(W * 0.5, H * 0.44, 120, W * 0.5, H * 0.5, H * 0.72);
-        bgGrad.addColorStop(0, studioBgCenter);
-        bgGrad.addColorStop(1, studioBgEdge);
-        ctx.fillStyle = bgGrad;
-        ctx.fillRect(0, 0, W, H);
-
-        // 2. Floating Notched Passbook Silhouette
-        const cardX = 76;
-        const cardY = 58;
-        const cardW = W - 152;   // 928
-        const cardH = H - 116;   // 1234
-        const cardR = 36;
-        const notchY = 638;
-        const notchR = 26;
+        const innerL = 114;
+        const innerR = 966;
+        const centerX = W / 2; // 540
 
         ctx.save();
-        ctx.shadowColor = 'rgba(42, 32, 16, 0.22)';
-        ctx.shadowBlur = 42;
-        ctx.shadowOffsetY = 20;
-        traceNotchedPassbookPath(ctx, cardX, cardY, cardW, cardH, cardR, notchY, notchR);
-        ctx.fillStyle = cardPaper;
-        ctx.fill();
-        ctx.restore();
 
-        // Clip everything inside the notched passbook silhouette
+        // 1. BESPOKE PASSPORT TEMPLATE BACKGROUND (exact 9:16 1080x1920)
+        const templateImg = dataset.passportTemplateImage || passportTemplateImgCache;
+        const hasTemplate = Boolean(templateImg && templateImg.complete && templateImg.naturalWidth > 0);
+        if (hasTemplate) {
+            ctx.drawImage(templateImg, 0, 0, W, H);
+        } else {
+            // Graceful vector fallback if template image hasn't finished loading yet
+            const bgGrad = ctx.createRadialGradient(W * 0.5, H * 0.44, 140, W * 0.5, H * 0.5, H * 0.72);
+            bgGrad.addColorStop(0, '#FDFBF5');
+            bgGrad.addColorStop(1, '#EFE9DC');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, W, H);
+
+            const cardX = 52;
+            const cardY = 63;
+            const cardW = W - 104;
+            const cardH = H - 126;
+            const notchY = 965;
+            traceNotchedPassbookPath(ctx, cardX, cardY, cardW, cardH, 36, notchY, 28);
+            ctx.fillStyle = cardPaper;
+            ctx.fill();
+
+            ctx.save();
+            traceNotchedPassbookPath(ctx, cardX, cardY, cardW, cardH, 36, notchY, 28);
+            ctx.clip();
+            const headerGrad = ctx.createLinearGradient(cardX, cardY, cardX, 443);
+            headerGrad.addColorStop(0, navyTop);
+            headerGrad.addColorStop(1, navyBottom);
+            ctx.fillStyle = headerGrad;
+            ctx.fillRect(cardX, cardY, cardW, 380);
+            ctx.fillStyle = goldMain;
+            ctx.fillRect(cardX, 437, cardW, 6);
+            ctx.fillRect(cardX, 937, cardW, 56);
+            ctx.fillRect(217, 1810, 645, 74);
+            ctx.strokeStyle = 'rgba(198, 162, 88, 0.55)';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(innerL, 272);
+            ctx.lineTo(innerR, 272);
+            ctx.moveTo(innerL, 1552);
+            ctx.lineTo(innerR, 1552);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // 2. TOP NAVY HEADER TEXT (aligned with baked-in gold airplane badge at x=239..299, y=158..227 & rule at y=272)
         ctx.save();
-        traceNotchedPassbookPath(ctx, cardX, cardY, cardW, cardH, cardR, notchY, notchR);
-        ctx.clip();
-
-        // Subtle warm paper sheen
-        const paperGrad = ctx.createLinearGradient(cardX, cardY, cardX, cardY + cardH);
-        paperGrad.addColorStop(0, '#FBF8F0');
-        paperGrad.addColorStop(0.5, '#FAF6EC');
-        paperGrad.addColorStop(1, '#F5EFE1');
-        ctx.fillStyle = paperGrad;
-        ctx.fillRect(cardX, cardY, cardW, cardH);
-
-        // 3. TOP NAVY HEADER BANNER
-        const headerH = 236;
-        const headerGrad = ctx.createLinearGradient(cardX, cardY, cardX, cardY + headerH);
-        headerGrad.addColorStop(0, navyTop);
-        headerGrad.addColorStop(1, navyBottom);
-        ctx.fillStyle = headerGrad;
-        ctx.fillRect(cardX, cardY, cardW, headerH);
-
-        // Solid gold bottom stripe under navy banner
-        ctx.fillStyle = goldMain;
-        ctx.fillRect(cardX, cardY + headerH - 6, cardW, 6);
-
-        // Centered Brand Lockup: Gold miniature passport icon + "mytravelrecap.com"
-        ctx.font = '800 44px "Plus Jakarta Sans", "DM Sans", sans-serif';
-        const brandWord = 'mytravelrecap.com';
-        const brandW = ctx.measureText(brandWord).width;
-        const iconW = 46;
-        const iconH = 56;
-        const lockupGap = 18;
-        const totalLockupW = iconW + lockupGap + brandW;
-        const lockupX = cardX + (cardW - totalLockupW) / 2;
-        const iconY = cardY + 38;
-
-        // Passport booklet back flap
-        ctx.save();
-        ctx.fillStyle = '#A8863F';
-        ctx.beginPath();
-        ctx.moveTo(lockupX + 10, iconY + 4);
-        ctx.lineTo(lockupX + iconW - 4, iconY - 4);
-        ctx.lineTo(lockupX + iconW - 4, iconY + 12);
-        ctx.closePath();
-        ctx.fill();
-        // Passport booklet front cover
-        roundRect(ctx, lockupX, iconY + 4, iconW, iconH - 4, 6);
-        ctx.fillStyle = goldLight;
-        ctx.fill();
-        drawMiniAirplane(ctx, lockupX + iconW * 0.5, iconY + 25, 24, -0.55, navyBottom);
-        ctx.fillStyle = navyBottom;
-        ctx.fillRect(lockupX + 12, iconY + 42, 22, 2.8);
-        ctx.fillRect(lockupX + 16, iconY + 48, 14, 2.4);
-        ctx.restore();
-
+        ctx.font = '800 48px "Plus Jakarta Sans", "DM Sans", sans-serif';
         ctx.fillStyle = goldText;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(brandWord, lockupX + iconW + lockupGap, iconY + 31);
+        ctx.shadowColor = 'rgba(7, 15, 30, 0.35)';
+        ctx.shadowBlur = 8;
+        ctx.shadowOffsetY = 2;
+        ctx.fillText('mytravelrecap.com', 320, 195);
+        ctx.restore();
 
-        // Thin gold rule separating brand lockup and passport title row
-        const innerL = cardX + 38;
-        const innerR = cardX + cardW - 38;
-        ctx.strokeStyle = 'rgba(198, 162, 88, 0.55)';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.moveTo(innerL, cardY + 118);
-        ctx.lineTo(innerR, cardY + 118);
-        ctx.stroke();
-
-        // Sub-header Left: PASSEPORT / DIGITAL TRAVEL PASSBOOK + Country/Doc No
-        const periodBadgeReservedW = 210;
+        // Sub-header Left: PASSEPORT / DIGITAL TRAVEL PASSBOOK + Country/Doc No (below gold rule y=272)
+        const periodBadgeReservedW = 225;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.fillStyle = goldLight;
         ctx.font = '700 20px "Plus Jakarta Sans", "DM Sans", sans-serif';
-        ctx.fillText('PASSEPORT / DIGITAL TRAVEL PASSBOOK', innerL, cardY + 140);
+        ctx.fillText('PASSEPORT / DIGITAL TRAVEL PASSBOOK', innerL, 304);
 
         ctx.fillStyle = '#F7F4EC';
         ctx.font = '700 20px "Plus Jakarta Sans", "DM Sans", sans-serif';
         const subDocLine = `${primaryCode} / ${primaryName}  •  DOC NO: ${docDigits}`;
-        ctx.fillText(truncateText(ctx, subDocLine, innerR - innerL - periodBadgeReservedW), innerL, cardY + 174);
+        ctx.fillText(truncateText(ctx, subDocLine, innerR - innerL - periodBadgeReservedW), innerL, 344);
 
         // Sub-header Right: Calendar Year / Record Period imprint
         ctx.save();
         ctx.textAlign = 'right';
         ctx.textBaseline = 'top';
-        ctx.fillStyle = 'rgba(215, 185, 119, 0.85)';
-        ctx.font = '700 13px "JetBrains Mono", monospace';
-        ctx.fillText(passportYear ? 'CALENDAR YEAR' : 'RECORD PERIOD', innerR, cardY + 138);
+        ctx.fillStyle = 'rgba(226, 196, 127, 0.9)';
+        ctx.font = '700 13.5px "JetBrains Mono", monospace';
+        ctx.fillText(passportYear ? 'CALENDAR YEAR' : 'RECORD PERIOD', innerR, 300);
         ctx.fillStyle = '#F7F4EC';
-        ctx.font = passportYear ? '800 34px "JetBrains Mono", monospace' : '800 26px "JetBrains Mono", monospace';
-        ctx.fillText(passportYear ? String(passportYear) : 'ALL-TIME', innerR, cardY + 160);
+        ctx.font = passportYear ? '800 38px "JetBrains Mono", monospace' : '800 28px "JetBrains Mono", monospace';
+        ctx.fillText(passportYear ? String(passportYear) : 'ALL-TIME', innerR, 328);
         ctx.restore();
 
-        // 4. UPPER IDENTITY SECTION (Holographic Verified Seal Image on Left + 2-Column Data Grid + Signature)
-        const sealSize = 258;
-        const sealCx = cardX + 178;
-        const sealCy = 466;
-        const sealX = sealCx - sealSize / 2;
-        const sealY = sealCy - sealSize / 2;
+        // 3. UPPER IDENTITY SECTION: USER PROFILE PHOTO + VERIFIED SEAL STAMPED OVER PHOTO + 2-COLUMN STATS
+        const photoX = 118;
+        const photoY = 502;
+        const photoW = 244;
+        const photoH = 304;
+        const photoR = 16;
+
+        // Outer ivory passport photo mat + subtle archival drop shadow
+        ctx.save();
+        ctx.shadowColor = 'rgba(28, 22, 12, 0.18)';
+        ctx.shadowBlur = 18;
+        ctx.shadowOffsetY = 6;
+        roundRect(ctx, photoX - 6, photoY - 6, photoW + 12, photoH + 12, photoR + 4);
+        ctx.fillStyle = '#FDFBF4';
+        ctx.fill();
+        ctx.restore();
+
+        // Outer metallic gold portrait border
+        ctx.save();
+        roundRect(ctx, photoX - 6, photoY - 6, photoW + 12, photoH + 12, photoR + 4);
+        ctx.strokeStyle = goldMain;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+        ctx.restore();
+
+        // Clipped User Profile Photo (or diplomatic monogram fallback if user hasn't signed in / disabled photo)
+        const profilePhotoImg = dataset.profilePhotoImage || null;
+        const hasProfilePhoto = Boolean(profilePhotoImg && profilePhotoImg.complete && profilePhotoImg.naturalWidth > 0);
+
+        ctx.save();
+        roundRect(ctx, photoX, photoY, photoW, photoH, photoR);
+        ctx.clip();
+
+        if (hasProfilePhoto) {
+            drawCoverImage(ctx, profilePhotoImg, photoX, photoY, photoW, photoH);
+            // Very subtle warm archival paper glaze so photo blends organically into luxury passbook
+            const photoGlaze = ctx.createLinearGradient(photoX, photoY, photoX, photoY + photoH);
+            photoGlaze.addColorStop(0, 'rgba(250, 246, 236, 0.03)');
+            photoGlaze.addColorStop(1, 'rgba(24, 38, 62, 0.08)');
+            ctx.fillStyle = photoGlaze;
+            ctx.fillRect(photoX, photoY, photoW, photoH);
+        } else {
+            // Refined diplomatic portrait frame placeholder
+            const phGrad = ctx.createLinearGradient(photoX, photoY, photoX, photoY + photoH);
+            phGrad.addColorStop(0, '#EFE9DA');
+            phGrad.addColorStop(1, '#E3D9C4');
+            ctx.fillStyle = phGrad;
+            ctx.fillRect(photoX, photoY, photoW, photoH);
+
+            // Subtle security micro-circles inside placeholder
+            ctx.strokeStyle = 'rgba(198, 162, 88, 0.25)';
+            ctx.lineWidth = 1.2;
+            for (let r = 36; r <= 120; r += 28) {
+                ctx.beginPath();
+                ctx.arc(photoX + photoW / 2, photoY + photoH * 0.44, r, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            // Minimalist passport portrait bust silhouette
+            const bustCx = photoX + photoW / 2;
+            ctx.fillStyle = 'rgba(27, 54, 90, 0.16)';
+            ctx.beginPath();
+            ctx.arc(bustCx, photoY + 114, 42, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.ellipse(bustCx, photoY + 242, 74, 62, 0, Math.PI, 0, false);
+            ctx.closePath();
+            ctx.fill();
+
+            // Crisp traveler initials monogram
+            ctx.fillStyle = navyTop;
+            ctx.font = '800 44px "Plus Jakarta Sans", "DM Sans", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(getTravelerInitials(holderName), bustCx, photoY + 116);
+
+            ctx.fillStyle = 'rgba(27, 54, 90, 0.62)';
+            ctx.font = '700 11px "JetBrains Mono", monospace';
+            ctx.fillText('TRAVELER PORTRAIT', bustCx, photoY + photoH - 22);
+        }
+        ctx.restore();
+
+        // Fine inset gold hairline inside photo edge
+        ctx.save();
+        roundRect(ctx, photoX, photoY, photoW, photoH, photoR);
+        ctx.strokeStyle = 'rgba(198, 162, 88, 0.5)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.restore();
+
+        // Subtle caption beneath portrait frame
+        ctx.save();
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = inkMuted;
+        ctx.font = '700 11px "JetBrains Mono", monospace';
+        ctx.fillText(hasProfilePhoto ? 'VERIFIED PHOTO ID' : 'PASSBOOK HOLDER', photoX, photoY + photoH + 18);
+        ctx.restore();
+
+        // VERIFIED TRAVELER STAMP OVER THE PROFILE PHOTO (bottom-right corner of portrait)
+        const sealSize = 152;
+        const sealCx = photoX + photoW - 22;
+        const sealCy = photoY + photoH - 18;
         const sealImg = dataset.verifiedSealImage || verifiedSealImgCache;
         if (sealImg && sealImg.complete && sealImg.naturalWidth > 0) {
             ctx.save();
-            // Clip generously outside scalloped edge (and inside far corner) so any corner mark is excluded while preserving full drop shadow
+            ctx.translate(sealCx, sealCy);
+            ctx.rotate(-0.12);
             ctx.beginPath();
-            ctx.arc(sealCx, sealCy, sealSize * 0.54, 0, Math.PI * 2);
+            ctx.arc(0, 0, sealSize * 0.51, 0, Math.PI * 2);
             ctx.clip();
-            ctx.shadowColor = 'rgba(20, 32, 54, 0.24)';
-            ctx.shadowBlur = 18;
-            ctx.shadowOffsetY = 7;
-            ctx.drawImage(sealImg, sealX, sealY, sealSize, sealSize);
+            ctx.shadowColor = 'rgba(20, 32, 54, 0.28)';
+            ctx.shadowBlur = 14;
+            ctx.shadowOffsetY = 5;
+            ctx.globalAlpha = 0.94;
+            ctx.drawImage(sealImg, -sealSize / 2, -sealSize / 2, sealSize, sealSize);
             ctx.restore();
         } else {
-            // Subtle fallback rosette if image is still loading in headless environment
             ctx.save();
-            drawScallopedCirclePath(ctx, sealCx, sealCy, 96, 28, 5);
-            ctx.fillStyle = goldLight;
+            ctx.translate(sealCx, sealCy);
+            ctx.rotate(-0.12);
+            drawScallopedCirclePath(ctx, 0, 0, 56, 24, 3.5);
+            ctx.fillStyle = 'rgba(215, 185, 119, 0.92)';
             ctx.fill();
             ctx.strokeStyle = navyBottom;
-            ctx.lineWidth = 5;
+            ctx.lineWidth = 3.5;
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
             ctx.beginPath();
-            ctx.moveTo(sealCx - 24, sealCy + 4);
-            ctx.lineTo(sealCx - 6, sealCy + 22);
-            ctx.lineTo(sealCx + 28, sealCy - 18);
+            ctx.moveTo(-14, 2);
+            ctx.lineTo(-3, 13);
+            ctx.lineTo(17, -11);
             ctx.stroke();
             ctx.restore();
         }
 
-        const col1X = cardX + 332;
-        const col2X = cardX + 610;
+        // Right-side 2-Column Passport Data Fields
+        const col1X = 408;
+        const col2X = 706;
         const col1W = col2X - col1X - 24;
         const col2W = innerR - col2X;
 
@@ -2244,69 +2365,58 @@
             ctx.font = '600 14px "Plus Jakarta Sans", "DM Sans", sans-serif';
             ctx.fillText(label, x, y);
             ctx.fillStyle = inkDark;
-            ctx.font = '800 22px "Plus Jakarta Sans", "DM Sans", sans-serif';
-            ctx.fillText(truncateText(ctx, value, maxW), x, y + 20);
+            ctx.font = '800 23px "Plus Jakarta Sans", "DM Sans", sans-serif';
+            ctx.fillText(truncateText(ctx, value, maxW), x, y + 22);
         };
 
-        drawPassField(col1X, 342, col1W, 'TRAVELER NAME', holderName.toUpperCase());
-        drawPassField(col2X, 342, col2W, 'TRAVELER ID', entryId ? `ID #${entryId}` : `DOC #${docDigits}`);
+        drawPassField(col1X, 504, col1W, 'TRAVELER NAME', holderName.toUpperCase());
+        drawPassField(col2X, 504, col2W, 'TRAVELER ID', entryId ? `ID #${entryId}` : `DOC #${docDigits}`);
 
-        drawPassField(col1X, 408, col1W, 'COUNTRIES STAMPED', `${countries.length} ${countries.length === 1 ? 'COUNTRY' : 'COUNTRIES'}`);
-        drawPassField(col2X, 408, col2W, 'STATES & REGIONS', `${totalStates} ${totalStates === 1 ? 'REGION' : 'REGIONS'}`);
+        drawPassField(col1X, 596, col1W, 'COUNTRIES STAMPED', `${countries.length} ${countries.length === 1 ? 'COUNTRY' : 'COUNTRIES'}`);
+        drawPassField(col2X, 596, col2W, 'STATES & REGIONS', `${totalStates} ${totalStates === 1 ? 'REGION' : 'REGIONS'}`);
 
-        drawPassField(col1X, 474, col1W, passportYear ? `${passportYear} DISTANCE` : 'LIFETIME DISTANCE', `${totalKm} KM`);
+        drawPassField(col1X, 688, col1W, passportYear ? `${passportYear} DISTANCE` : 'LIFETIME DISTANCE', `${totalKm} KM`);
         const journeyVal = totalTrips > 0
             ? `${totalTrips.toLocaleString()} TRIPS`
             : (totalVisits > 0 ? `${totalVisits.toLocaleString()} VISITS` : `ISSUED ${passportYear || new Date().getFullYear()}`);
-        drawPassField(col2X, 474, col2W, 'JOURNEYS LOGGED', journeyVal);
+        drawPassField(col2X, 688, col2W, 'JOURNEYS LOGGED', journeyVal);
 
         // Holder Signature Row
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.fillStyle = inkMuted;
-        ctx.font = '600 14.5px "Plus Jakarta Sans", "DM Sans", sans-serif';
-        ctx.fillText('HOLDER SIGNATURE', col1X, 552);
+        ctx.font = '600 14px "Plus Jakarta Sans", "DM Sans", sans-serif';
+        ctx.fillText('HOLDER SIGNATURE', col1X, 798);
 
+        const sigStartX = col1X + 186;
+        const sigMaxW = innerR - sigStartX;
         ctx.fillStyle = signatureBlue;
-        ctx.font = 'italic 600 34px "Snell Roundhand", "Brush Script MT", "Segoe Script", Georgia, serif';
+        ctx.font = 'italic 600 36px "Snell Roundhand", "Brush Script MT", "Segoe Script", Georgia, serif';
         ctx.textBaseline = 'alphabetic';
-        ctx.fillText(truncateText(ctx, formatSignatureName(holderName), col2W), col2X + 4, 578);
+        ctx.fillText(truncateText(ctx, formatSignatureName(holderName), sigMaxW), sigStartX + 4, 822);
 
         ctx.strokeStyle = '#CFC7B5';
-        ctx.lineWidth = 1.4;
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.moveTo(col2X, 588);
-        ctx.lineTo(innerR, 588);
+        ctx.moveTo(sigStartX, 834);
+        ctx.lineTo(innerR, 834);
         ctx.stroke();
 
-        // 5. PERFORATED CENTER SEAM ("2024 ENTRY & VISA RECORD" or "GLOBAL ENTRY & VISA RECORD")
+        // 4. CENTER GOLD RIBBON SEAM LABEL (centered cleanly between baked-in airplanes at x=325..759, y=937..993)
         const seamLabel = passportYear ? `${passportYear} ENTRY & VISA RECORD` : 'GLOBAL ENTRY & VISA RECORD';
-        ctx.font = '800 18px "Plus Jakarta Sans", "DM Sans", sans-serif';
-        const seamTextW = ctx.measureText(seamLabel).width;
-        const seamCenterX = cardX + cardW / 2;
-
-        ctx.strokeStyle = '#A09789';
-        ctx.lineWidth = 3.2;
-        ctx.lineCap = 'round';
-        ctx.setLineDash([11, 10]);
-        ctx.beginPath();
-        ctx.moveTo(cardX + notchR + 14, notchY);
-        ctx.lineTo(seamCenterX - seamTextW / 2 - 22, notchY);
-        ctx.moveTo(seamCenterX + seamTextW / 2 + 22, notchY);
-        ctx.lineTo(cardX + cardW - notchR - 14, notchY);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        ctx.fillStyle = inkDark;
+        ctx.save();
+        ctx.fillStyle = '#2B2112';
+        ctx.font = '800 18.5px "Plus Jakarta Sans", "DM Sans", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(seamLabel, seamCenterX, notchY + 1);
+        ctx.fillText(truncateText(ctx, seamLabel, 404), centerX, 966);
+        ctx.restore();
 
-        // 6. LOWER VISA & COUNTRY ENTRY STAMPS COLLAGE (Randomized Geometric Shapes)
-        const stampLeft = innerL + 6;
-        const stampRight = innerR - 6;
-        const stampTop = 674;
-        const stampBottom = 1072;
+        // 5. LOWER VISA & COUNTRY ENTRY STAMPS COLLAGE (y = 1020 .. 1532, above baked-in rule at y = 1552)
+        const stampLeft = innerL + 4;
+        const stampRight = innerR - 4;
+        const stampTop = 1020;
+        const stampBottom = 1532;
         const stampAreaW = stampRight - stampLeft;
         const stampAreaH = stampBottom - stampTop;
 
@@ -2321,7 +2431,7 @@
             ctx.font = 'italic 24px Georgia, serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText('Upload your Google Timeline to ink your country stamps here.', seamCenterX, stampTop + stampAreaH / 2);
+            ctx.fillText('Upload your Google Timeline to ink your country stamps here.', centerX, stampTop + stampAreaH / 2);
         } else {
             const count = countries.length;
             const maxVisible = count <= 15 ? count : 14;
@@ -2349,10 +2459,10 @@
 
             const numRows = rowCounts.length;
             const maxCols = Math.max(...rowCounts);
-            const gapX = maxCols >= 4 ? 10 : 18;
-            const gapY = numRows >= 3 ? 10 : 18;
-            const cellW = Math.min(260, (stampAreaW - gapX * (maxCols - 1)) / maxCols);
-            const cellH = Math.min(182, (stampAreaH - gapY * (numRows - 1)) / numRows);
+            const gapX = maxCols >= 4 ? 12 : 20;
+            const gapY = numRows >= 3 ? 12 : 22;
+            const cellW = Math.min(264, (stampAreaW - gapX * (maxCols - 1)) / maxCols);
+            const cellH = Math.min(208, (stampAreaH - gapY * (numRows - 1)) / numRows);
             const totalGridH = numRows * cellH + (numRows - 1) * gapY;
             const startY = stampTop + Math.max(0, (stampAreaH - totalGridH) / 2);
 
@@ -2362,7 +2472,7 @@
                 const rowStartX = stampLeft + (stampAreaW - rowW) / 2;
                 for (let colIdx = 0; colIdx < rc; colIdx++) {
                     const idx = cursor++;
-                    const staggerY = ((idx % 2 === 0 ? -1 : 1) * (numRows === 2 ? 6 : 3));
+                    const staggerY = ((idx % 2 === 0 ? -1 : 1) * (numRows === 2 ? 7 : 4));
                     const cxCell = rowStartX + colIdx * (cellW + gapX) + cellW / 2;
                     const cyCell = startY + rowIdx * (cellH + gapY) + cellH / 2 + staggerY;
 
@@ -2374,7 +2484,6 @@
                             : shown[idx];
                         drawCountryPassportStamp(ctx, stampCountry, cxCell, cyCell, cellW, cellH, idx, inkColor, cardPaper, shapeType, stampRng);
                     } else if (overflow > 0) {
-                        // Overflow scalloped geometric customs seal
                         ctx.save();
                         ctx.translate(cxCell, cyCell);
                         ctx.rotate(-0.08);
@@ -2398,28 +2507,20 @@
             });
         }
 
-        // 7. FOOTER VERIFICATION BAND (Scannable QR Code + Passport Barcode + ICAO MRZ + Gold Bottom Tab)
-        ctx.strokeStyle = '#DFD7C6';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(innerL, 1084);
-        ctx.lineTo(innerR, 1084);
-        ctx.stroke();
-
-        // Centered Verification Strip: QR Code on left + Barcode & Scan CTA on right
-        const qrSize = 104;
-        const barcodeW = 354;
-        const stripGap = 28;
+        // 6. FOOTER VERIFICATION BAND (below baked-in lower line at y=1552, above baked-in gold tab at y=1810)
+        const qrSize = 116;
+        const barcodeW = 396;
+        const stripGap = 30;
         const stripW = qrSize + stripGap + barcodeW;
-        const stripX = seamCenterX - stripW / 2;
-        const stripY = 1096;
+        const stripX = centerX - stripW / 2;
+        const stripY = 1582;
 
         // White framed box for scannable QR code
-        roundRect(ctx, stripX - 5, stripY - 5, qrSize + 10, qrSize + 10, 10);
+        roundRect(ctx, stripX - 6, stripY - 6, qrSize + 12, qrSize + 12, 10);
         ctx.fillStyle = '#FFFFFF';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(198, 162, 88, 0.55)';
-        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = 'rgba(198, 162, 88, 0.6)';
+        ctx.lineWidth = 1.5;
         ctx.stroke();
 
         if (root.QRCodeCanvas && typeof root.QRCodeCanvas.drawQRCode === 'function') {
@@ -2433,10 +2534,10 @@
 
         // Passport Machine Barcode beside QR Code
         const bcX = stripX + qrSize + stripGap;
-        drawPassportBarcode(ctx, `${docDigits}-${holderName}-${countries.length}`, bcX, stripY + 4, barcodeW, 66, '#14171D');
+        drawPassportBarcode(ctx, `${docDigits}-${holderName}-${countries.length}`, bcX, stripY + 4, barcodeW, 74, '#14171D');
 
         ctx.fillStyle = inkDark;
-        ctx.font = '700 13.5px "JetBrains Mono", monospace';
+        ctx.font = '700 14px "JetBrains Mono", monospace';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.fillText(
@@ -2444,7 +2545,7 @@
                 ? `SCAN QR FOR ${passportYear ? `${passportYear} ` : 'LIVE '}STATS  •  ID #${entryId}`
                 : `SCAN QR FOR ${passportYear ? `${passportYear} ` : 'LIVE '}LEADERBOARD STATS`,
             bcX,
-            stripY + 80
+            stripY + 90
         );
 
         // Full-Width ICAO Machine-Readable Zone (MRZ) Line
@@ -2460,58 +2561,50 @@
         ctx.font = '600 25.5px "JetBrains Mono", monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
-        ctx.fillText(mrzLine, seamCenterX, 1212);
+        ctx.fillText(mrzLine, centerX, 1736);
 
-        // 8. INNER CONTINUOUS GOLD BORDER LINE (hugs header + notches + bottom cleanly)
-        ctx.save();
-        traceNotchedPassbookPath(ctx, cardX + 14, cardY + 14, cardW - 28, cardH - 28, cardR - 12, notchY, notchR + 10);
-        ctx.strokeStyle = goldMain;
-        ctx.lineWidth = 1.9;
-        ctx.stroke();
-        ctx.restore();
-
-        // 9. BOTTOM CENTERED GOLD TAB (flush with card bottom edge)
-        const tabW = 544;
-        const tabH = 42;
-        const tabX = seamCenterX - tabW / 2;
-        const tabY = cardY + cardH - tabH;
-        ctx.beginPath();
-        ctx.moveTo(tabX, cardY + cardH);
-        ctx.lineTo(tabX, tabY + 16);
-        ctx.quadraticCurveTo(tabX, tabY, tabX + 16, tabY);
-        ctx.lineTo(tabX + tabW - 16, tabY);
-        ctx.quadraticCurveTo(tabX + tabW, tabY, tabX + tabW, tabY + 16);
-        ctx.lineTo(tabX + tabW, cardY + cardH);
-        ctx.closePath();
-        ctx.fillStyle = goldMain;
-        ctx.fill();
-
-        ctx.fillStyle = '#181A1F';
-        ctx.font = '700 16.5px "Plus Jakarta Sans", "DM Sans", sans-serif';
+        // 7. BOTTOM CENTERED GOLD TAB LABEL (inside baked-in gold tab y = 1810..1884, x = 217..862)
+        ctx.fillStyle = '#1D1810';
+        ctx.font = '700 17px "Plus Jakarta Sans", "DM Sans", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('mytravelrecap.com  •  CREATE YOUR DIGITAL PASSPORT', seamCenterX, tabY + tabH / 2 + 1);
+        ctx.fillText('mytravelrecap.com  •  CREATE YOUR DIGITAL PASSPORT', centerX, 1848);
 
-        ctx.restore(); // end notched card clip
         ctx.restore();
     }
 
-    function renderDigitalPassportCanvas(dataset, theme, width = 1080, height = 1350) {
+    function renderDigitalPassportCanvas(dataset, theme, width = 1080, height = 1920) {
         const canvas = document.createElement('canvas');
         canvas.width = width;
         canvas.height = height;
         const ctx = canvas.getContext('2d');
         if (!ctx) return null;
-        if (width !== 1080 || height !== 1350) {
-            ctx.scale(width / 1080, height / 1350);
+        if (width !== 1080 || height !== 1920) {
+            ctx.scale(width / 1080, height / 1920);
         }
-        drawDigitalPassportCard(ctx, 1080, 1350, dataset, theme);
+        drawDigitalPassportCard(ctx, 1080, 1920, dataset, theme);
         return canvas;
     }
 
-    async function renderDigitalPassportCanvasAsync(dataset, theme, width = 1080, height = 1350) {
-        const sealImg = await loadVerifiedSealImage();
-        const enriched = sealImg ? { ...dataset, verifiedSealImage: sealImg } : dataset;
+    async function renderDigitalPassportCanvasAsync(dataset, theme, width = 1080, height = 1920) {
+        const shouldLoadProfilePhoto = Boolean(
+            dataset &&
+            dataset.useProfilePhoto !== false &&
+            !dataset.profilePhotoImage &&
+            root.TravelAuth &&
+            typeof root.TravelAuth.loadProfilePhotoImage === 'function'
+        );
+        const [templateImg, sealImg, profilePhotoImg] = await Promise.all([
+            loadPassportTemplateImage(),
+            loadVerifiedSealImage(),
+            shouldLoadProfilePhoto ? root.TravelAuth.loadProfilePhotoImage() : Promise.resolve(null)
+        ]);
+        const enriched = {
+            ...dataset,
+            ...(templateImg ? { passportTemplateImage: templateImg } : {}),
+            ...(sealImg ? { verifiedSealImage: sealImg } : {}),
+            ...(profilePhotoImg ? { profilePhotoImage: profilePhotoImg } : {})
+        };
         return renderDigitalPassportCanvas(enriched, theme, width, height);
     }
 
@@ -2609,6 +2702,7 @@
         loadWorldCountriesGeoJSON,
         loadAdmin1GeoJSON,
         loadVerifiedSealImage,
+        loadPassportTemplateImage,
         buildLeaderboardQrUrl,
         getCountryAdmin1FeaturesForGlobe,
         drawHighlightedCountriesWorldMap,
