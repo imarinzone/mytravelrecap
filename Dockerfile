@@ -1,11 +1,15 @@
-# Use a lightweight Nginx image to serve static files
-FROM nginx:alpine
+# Node runtime for the Express server (serves the static site + /api endpoints)
+FROM node:22-alpine
 
-# Copy all project files to the Nginx root directory
-COPY . /usr/share/nginx/html
+WORKDIR /app
 
-# Expose port 80
-EXPOSE 80
+COPY package*.json ./
+RUN npm ci --omit=dev
 
-# Start Nginx in the foreground
-CMD ["nginx", "-g", "daemon off;"]
+COPY . .
+
+# Cloud Run injects PORT (default 8080); server.ts listens on it.
+ENV PORT=8080
+EXPOSE 8080
+
+CMD ["npm", "start"]
