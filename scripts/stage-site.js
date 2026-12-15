@@ -25,6 +25,7 @@ const files = [
     'favicon.ico',
     'robots.txt',
     'sitemap.xml',
+    'BingSiteAuth.xml',
     'LICENSE',
     '_headers'
 ];
