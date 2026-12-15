@@ -150,3 +150,6 @@ data/*
 
 # npm pack / versioned artifact (stray file)
 mytravelrecap@1.0.0
+
+# Static site staging output (scripts/stage-site.js)
+_site/
