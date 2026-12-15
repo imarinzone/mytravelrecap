@@ -23,6 +23,8 @@ const files = [
     'tailwind.css',
     'favicon.svg',
     'favicon.ico',
+    'robots.txt',
+    'sitemap.xml',
     'LICENSE',
     '_headers'
 ];
