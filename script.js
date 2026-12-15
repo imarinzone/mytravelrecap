@@ -2929,10 +2929,10 @@ function setSharePreviewUiState(state, message) {
     if (nativeBtn) nativeBtn.disabled = !canAct;
     if (copyBtn) copyBtn.disabled = !canAct;
 
-    const supportsFileShare = canAct && canUseNativeFileShare(activeCard.blob, activeCard.filename);
+    const supportsNativeShare = canAct && typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
     if (nativeBtn && downloadBtn) {
-        if (supportsFileShare) {
+        if (supportsNativeShare) {
             nativeBtn.classList.remove('hidden');
             downloadBtn.classList.remove('share-primary-action', 'flex-1');
             downloadBtn.classList.add('share-secondary-action', 'px-3.5');
@@ -4978,11 +4978,66 @@ function canUseNativeFileShare(blob, filename) {
     }
 }
 
+function getAppShareUrl() {
+    try {
+        if (typeof window !== 'undefined' && window.location && /^https?:$/i.test(window.location.protocol)) {
+            return `${window.location.origin}/`;
+        }
+    } catch (_) { /* fall back below */ }
+    return 'https://mytravelrecap.com/';
+}
+
 async function sharePreviewNative() {
     const activeCard = getSelectedShareCard();
     if (!activeCard || !activeCard.blob) return;
 
-    const isAnimatedReplay = Boolean(activeCard.isAnimatedReplay);
+    const filename = activeCard.filename || 'travel-recap.png';
+
+    // Fast path: the preview blob is already rendered, so open the share sheet
+    // synchronously inside the click gesture. Mobile browsers drop the gesture
+    // if anything is awaited first, which made Share do nothing on phones.
+    if (!activeCard.isAnimatedReplay) {
+        if (canUseNativeFileShare(activeCard.blob, filename)) {
+            try {
+                const file = new File([activeCard.blob], filename, {
+                    type: activeCard.blob.type || 'image/png'
+                });
+                await navigator.share({
+                    files: [file],
+                    title: 'Travel Recap',
+                    text: `My Travel Recap - ${getAppShareUrl()}`
+                });
+                showShareToast('Shared successfully.', 'success');
+                return;
+            } catch (error) {
+                if (error && error.name === 'AbortError') return;
+                timelineUtils.Logger.warn('Native file share failed, downloading instead:', error);
+                triggerDownload(activeCard.blob, filename);
+                showShareToast('Image saved for sharing.', 'success');
+                return;
+            }
+        }
+        if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+            try {
+                await navigator.share({
+                    title: 'Travel Recap',
+                    text: 'My Travel Recap',
+                    url: getAppShareUrl()
+                });
+                showShareToast('Shared successfully.', 'success');
+                return;
+            } catch (error) {
+                if (error && error.name === 'AbortError') return;
+                timelineUtils.Logger.warn('Native share failed, downloading instead:', error);
+            }
+        }
+        triggerDownload(activeCard.blob, filename);
+        showShareToast('Image saved for sharing.', 'success');
+        return;
+    }
+
+    // Slow path: an animated trip replay must be recorded to video first, which
+    // can exceed the gesture window on mobile; keep the download fallback.
     const exported = await resolveActiveShareExportBlob();
     if (!exported || !exported.blob) return;
 
@@ -4995,7 +5050,7 @@ async function sharePreviewNative() {
             await navigator.share({
                 files: [file],
                 title: 'Travel Recap',
-                text: 'My Travel Recap @ www.mytravelrecap.com'
+                text: `My Travel Recap - ${getAppShareUrl()}`
             });
             showShareToast('Shared successfully.', 'success');
             return;
@@ -5011,13 +5066,7 @@ async function sharePreviewNative() {
             msg.includes('not allowed')
         );
         if (isPermissionOrGestureBlocked) {
-            if (!isAnimatedReplay) {
-                nativeShareBlockedByEnvironment = true;
-                setSharePreviewUiState('ready');
-            }
-            triggerDownload(exported.blob, exported.filename);
-            showShareToast(exported.isVideo ? 'Trip replay saved.' : 'Image saved for sharing.', 'success');
-            return;
+            setSharePreviewUiState('ready');
         }
         timelineUtils.Logger.warn('Native share unavailable, downloading instead:', error);
         triggerDownload(exported.blob, exported.filename);
