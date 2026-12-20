@@ -1382,6 +1382,10 @@
             const detailLine = getCategoryPodiumDetails(entry, currentSort);
             summaryEl.textContent = `${formatPrimaryMetric(entry, currentSort)}${detailLine ? ` · ${detailLine}` : ''}`;
         }
+        const wrappedLink = document.getElementById('lb-my-wrapped-link');
+        if (wrappedLink) {
+            wrappedLink.setAttribute('href', activePeriod ? `/wrapped.html?year=${encodeURIComponent(String(activePeriod))}` : '/wrapped.html');
+        }
     }
 
     async function loadLeaderboard() {

@@ -94,6 +94,21 @@ class Globe {
 
     getCurrentTheme() {
         const posterThemeId = document.body.getAttribute('data-map-poster-theme');
+        if (posterThemeId === 'pop_art') {
+            const scheme = document.body.getAttribute('data-pop-card-scheme') || 'cover';
+            const popGlobeSchemes = {
+                cover:     { ocean: '#1226B8', oceanStroke: '#FFFFFF', country: '#8C1A59', countryStroke: '#FFFFFF', visited: '#E8FC3A', accent: '#E8FC3A', accentSecondary: '#FFFFFF', glow: 'rgba(232,252,58,0.34)', parallel: 'rgba(255,255,255,0.48)' },
+                distance:  { ocean: '#1C0F5C', oceanStroke: '#FFE600', country: '#8A280A', countryStroke: '#FFE600', visited: '#FFE600', accent: '#6EF2C2', accentSecondary: '#FFE600', glow: 'rgba(255,230,0,0.34)', parallel: 'rgba(255,230,0,0.44)' },
+                regions:   { ocean: '#054734', oceanStroke: '#E8FC3A', country: '#065C43', countryStroke: '#75F0C5', visited: '#E8FC3A', accent: '#75F0C5', accentSecondary: '#E8FC3A', glow: 'rgba(232,252,58,0.32)', parallel: 'rgba(255,255,255,0.38)' },
+                world:     { ocean: '#170942', oceanStroke: '#E8FC3A', country: '#472A9E', countryStroke: '#E8FC3A', visited: '#FF681E', accent: '#E8FC3A', accentSecondary: '#FF681E', glow: 'rgba(232,252,58,0.32)', parallel: 'rgba(232,252,58,0.45)' },
+                anchor:    { ocean: '#003B73', oceanStroke: '#FFE926', country: '#004F91', countryStroke: '#6DC4FF', visited: '#FFE926', accent: '#FFE926', accentSecondary: '#FFFFFF', glow: 'rgba(255,233,38,0.32)', parallel: 'rgba(255,255,255,0.40)' },
+                journey:   { ocean: '#0F1E8C', oceanStroke: '#E2FF2B', country: '#2A3FB0', countryStroke: '#E2FF2B', visited: '#E2FF2B', accent: '#FF5EB8', accentSecondary: '#E2FF2B', glow: 'rgba(226,255,43,0.34)', parallel: 'rgba(255,255,255,0.44)' },
+                eco:       { ocean: '#131B36', oceanStroke: '#FFE600', country: '#8A1D12', countryStroke: '#FFE600', visited: '#FFE600', accent: '#85DCFF', accentSecondary: '#FFE600', glow: 'rgba(133,220,255,0.34)', parallel: 'rgba(255,230,0,0.44)' },
+                archetype: { ocean: '#00423C', oceanStroke: '#E8FC3A', country: '#005951', countryStroke: '#27DEC0', visited: '#E8FC3A', accent: '#FF7AC3', accentSecondary: '#E8FC3A', glow: 'rgba(232,252,58,0.32)', parallel: 'rgba(255,255,255,0.38)' },
+                summary:   { ocean: '#1B33FF', oceanStroke: '#DCFE18', country: '#471252', countryStroke: '#DCFE18', visited: '#DCFE18', accent: '#DCFE18', accentSecondary: '#FF7AC3', glow: 'rgba(220,254,24,0.34)', parallel: 'rgba(255,255,255,0.44)' }
+            };
+            return popGlobeSchemes[scheme] || popGlobeSchemes.cover;
+        }
         if (posterThemeId && window.MapPosterEngine && typeof window.MapPosterEngine.getMapPosterTheme === 'function') {
             const t = window.MapPosterEngine.getMapPosterTheme(posterThemeId);
             return {
@@ -961,7 +976,7 @@ class Globe {
         const observer = new MutationObserver(() => {
             this.updateTheme();
         });
-        observer.observe(document.body, { attributes: true, attributeFilter: ['class', 'data-globe-map-style', 'data-map-poster-theme'] });
+        observer.observe(document.body, { attributes: true, attributeFilter: ['class', 'data-globe-map-style', 'data-map-poster-theme', 'data-pop-card-scheme'] });
     }
     
     updateTheme() {

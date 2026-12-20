@@ -4,6 +4,7 @@
 /* Content to scan for class names */
 @source "../index.html";
 @source "../leaderboard.html";
+@source "../wrapped.html";
 @source "../script.js";
 @source "../components/**/*.{js,ts,tsx}";
 
@@ -2612,3 +2613,306 @@ p {
     opacity: 1 !important;
   }
 }
+
+/* ===== POP-ART MULTI-SCHEME STORY CARD SYSTEM (MATCHES WRAPPED SLIDES) ===== */
+body[data-map-poster-theme="pop_art"] {
+  background-color: var(--pop-active-bg, #D9267B);
+  color: #FFFFFF;
+  transition: background-color 0.55s ease, color 0.35s ease;
+}
+
+body[data-map-poster-theme="pop_art"]::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: radial-gradient(var(--pop-active-dot, rgba(255, 255, 255, 0.16)) 2.5px, transparent 2.5px);
+  background-size: 30px 30px;
+}
+
+body[data-map-poster-theme="pop_art"] #bg-globe-container {
+  opacity: 0.78 !important;
+  z-index: 1;
+  transition: opacity 0.4s ease;
+}
+
+body[data-map-poster-theme="pop_art"] #landing-hero-card,
+body[data-map-poster-theme="pop_art"] #how-to-timeline-card,
+body[data-map-poster-theme="pop_art"] #story-distance,
+body[data-map-poster-theme="pop_art"] #story-places,
+body[data-map-poster-theme="pop_art"] #story-visits,
+body[data-map-poster-theme="pop_art"] #story-time,
+body[data-map-poster-theme="pop_art"] #story-transport,
+body[data-map-poster-theme="pop_art"] #story-top-places,
+body[data-map-poster-theme="pop_art"] #story-records,
+body[data-map-poster-theme="pop_art"] #story-eco,
+body[data-map-poster-theme="pop_art"] #travel-summary-card,
+body[data-map-poster-theme="pop_art"] #story-trips,
+body[data-map-poster-theme="pop_art"] #all-time-foreground-text,
+body[data-map-poster-theme="pop_art"] #story-countries-card,
+body[data-map-poster-theme="pop_art"] #story-states-card,
+body[data-map-poster-theme="pop_art"] #story-passport-card,
+body[data-map-poster-theme="pop_art"] #globe-map-reveal,
+body[data-map-poster-theme="pop_art"] #story-share-posters {
+  position: relative;
+  background: transparent;
+  color: var(--poster-ink);
+  border: none;
+  box-shadow: none;
+  padding-inline: clamp(0.75rem, 2.5vw, 2rem);
+  transition: color 0.35s ease;
+}
+
+body[data-map-poster-theme="pop_art"] .wrap-card.wrap-card-frameless .poster-fluid-canvas,
+body[data-map-poster-theme="pop_art"] .wrap-card.wrap-card-frameless .card-map-canvas {
+  opacity: 0.12;
+  mix-blend-mode: soft-light;
+}
+
+body[data-map-poster-theme="pop_art"] .wrap-bg-scrim {
+  background: none;
+}
+
+body[data-map-poster-theme="pop_art"] .kinetic-stat-display,
+body[data-map-poster-theme="pop_art"] .poster-subject,
+body[data-map-poster-theme="pop_art"] .poster-section-title,
+body[data-map-poster-theme="pop_art"] .mobile-recap-kicker,
+body[data-map-poster-theme="pop_art"] .wrap-card.wrap-card-frameless .poster-ink,
+body[data-map-poster-theme="pop_art"] .wrap-card.wrap-card-frameless .poster-ink-muted,
+body[data-map-poster-theme="pop_art"] .wrap-card.wrap-card-frameless .poster-accent,
+body[data-map-poster-theme="pop_art"] #landing-hero-card header h1,
+body[data-map-poster-theme="pop_art"] #landing-hero-card header p {
+  text-shadow: none;
+}
+
+body[data-map-poster-theme="pop_art"] .wrap-card.wrap-card-frameless .poster-ink-muted {
+  opacity: 1;
+}
+
+body[data-map-poster-theme="pop_art"] .poster-ink {
+  color: var(--poster-ink);
+}
+
+body[data-map-poster-theme="pop_art"] .poster-ink-muted {
+  color: var(--poster-ink-muted);
+}
+
+body[data-map-poster-theme="pop_art"] .poster-accent {
+  color: var(--poster-accent);
+}
+
+body[data-map-poster-theme="pop_art"] .landing-primary-btn {
+  background: var(--poster-accent);
+  color: var(--poster-accent-contrast);
+  border: 2px solid color-mix(in srgb, var(--poster-accent-contrast) 18%, transparent);
+  text-shadow: none;
+}
+
+body[data-map-poster-theme="pop_art"] .earth-action-btn {
+  border-color: var(--poster-hairline);
+  color: var(--poster-ink);
+  background: var(--poster-surface-elevated);
+  text-shadow: none;
+}
+
+/* Slide 0 — Cover: Deep Pop Magenta, Electric Blue, Acid Lime (White Text) */
+body[data-map-poster-theme="pop_art"] #landing-hero-card {
+  --poster-bg: #D9267B;
+  --poster-ink: #FFFFFF;
+  --poster-ink-muted: rgba(255, 255, 255, 0.92);
+  --poster-accent: #E8FC3A;
+  --poster-accent-secondary: #1226B8;
+  --poster-accent-contrast: #1226B8;
+  --poster-accent-soft: rgba(232, 252, 58, 0.22);
+  --poster-hairline: rgba(255, 255, 255, 0.42);
+  --poster-surface-elevated: rgba(18, 38, 184, 0.34);
+  --poster-shadow-ink: rgba(18, 12, 56, 0.45);
+  --pop-dot-color: rgba(255, 255, 255, 0.16);
+  --pop-hard-shadow: rgba(18, 38, 184, 0.42);
+  --kinetic-accent: #E8FC3A;
+}
+
+body[data-map-poster-theme="pop_art"] #upload-drop-card {
+  --poster-bg: #1630FF;
+  --poster-ink: #FFFFFF;
+  --poster-ink-muted: rgba(255, 255, 255, 0.92);
+  --poster-accent: #E8FC3A;
+  --poster-accent-contrast: #1226B8;
+  --poster-hairline: rgba(255, 255, 255, 0.34);
+  --poster-surface-glass: rgba(22, 48, 255, 0.95);
+  background: #1630FF;
+  border: 3px solid #FFFFFF;
+  box-shadow: 0 18px 40px rgba(18, 38, 184, 0.44);
+}
+
+body[data-map-poster-theme="pop_art"] #upload-drop-card .poster-ink,
+body[data-map-poster-theme="pop_art"] #upload-drop-card .poster-ink-muted,
+body[data-map-poster-theme="pop_art"] #upload-drop-card .poster-accent,
+body[data-map-poster-theme="pop_art"] #upload-drop-card .landing-secondary-btn {
+  text-shadow: none;
+}
+
+body[data-map-poster-theme="pop_art"] #upload-drop-card .landing-secondary-btn {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1.5px solid rgba(255, 255, 255, 0.48);
+  color: #FFFFFF;
+}
+
+/* Slide 1 — Distance & Modes: Deep Tangerine, Deep Indigo, Acid Yellow (White Text) */
+body[data-map-poster-theme="pop_art"] #story-distance,
+body[data-map-poster-theme="pop_art"] #story-transport {
+  --poster-bg: #C93A08;
+  --poster-ink: #FFFFFF;
+  --poster-ink-muted: rgba(255, 255, 255, 0.92);
+  --poster-accent: #FFE600;
+  --poster-accent-secondary: #6EF2C2;
+  --poster-accent-contrast: #1C0F5C;
+  --poster-accent-soft: rgba(255, 230, 0, 0.22);
+  --poster-hairline: rgba(255, 255, 255, 0.38);
+  --poster-surface-elevated: rgba(28, 15, 92, 0.36);
+  --poster-shadow-ink: rgba(28, 15, 92, 0.46);
+  --pop-dot-color: rgba(255, 230, 0, 0.16);
+  --pop-hard-shadow: rgba(28, 15, 92, 0.46);
+  --kinetic-accent: #FFE600;
+}
+
+/* Slide 2 — States & Regions: Vivid Emerald, Mint Highlight, Acid Yellow (White Text) */
+body[data-map-poster-theme="pop_art"] #story-places,
+body[data-map-poster-theme="pop_art"] #story-states-card {
+  --poster-bg: #0A7A58;
+  --poster-ink: #FFFFFF;
+  --poster-ink-muted: rgba(255, 255, 255, 0.92);
+  --poster-accent: #E8FC3A;
+  --poster-accent-secondary: #75F0C5;
+  --poster-accent-contrast: #054734;
+  --poster-accent-soft: rgba(232, 252, 58, 0.20);
+  --poster-hairline: rgba(255, 255, 255, 0.34);
+  --poster-surface-elevated: rgba(5, 71, 52, 0.42);
+  --poster-shadow-ink: rgba(5, 48, 35, 0.48);
+  --pop-dot-color: rgba(232, 252, 58, 0.14);
+  --pop-hard-shadow: rgba(5, 48, 35, 0.48);
+  --kinetic-accent: #E8FC3A;
+}
+
+/* Slide 3 — World Footprint: Deep Violet, Acid Lime, Bright Orange (White Text) */
+body[data-map-poster-theme="pop_art"] #story-trips,
+body[data-map-poster-theme="pop_art"] #story-countries-card,
+body[data-map-poster-theme="pop_art"] #globe-map-reveal {
+  --poster-bg: #28116D;
+  --poster-ink: #FFFFFF;
+  --poster-ink-muted: rgba(255, 255, 255, 0.92);
+  --poster-accent: #E8FC3A;
+  --poster-accent-secondary: #FF681E;
+  --poster-accent-contrast: #28116D;
+  --poster-accent-soft: rgba(232, 252, 58, 0.20);
+  --poster-hairline: rgba(255, 255, 255, 0.34);
+  --poster-surface-elevated: rgba(255, 255, 255, 0.14);
+  --poster-shadow-ink: rgba(16, 6, 46, 0.52);
+  --pop-dot-color: rgba(232, 252, 58, 0.16);
+  --pop-hard-shadow: rgba(255, 104, 30, 0.42);
+  --kinetic-accent: #E8FC3A;
+}
+
+/* Slide 4 — Trips & Earth Laps: Vivid Azure, Deep Navy, Electric Yellow (White Text) */
+body[data-map-poster-theme="pop_art"] #story-visits,
+body[data-map-poster-theme="pop_art"] #story-top-places {
+  --poster-bg: #0066B8;
+  --poster-ink: #FFFFFF;
+  --poster-ink-muted: rgba(255, 255, 255, 0.92);
+  --poster-accent: #FFE926;
+  --poster-accent-secondary: #6DC4FF;
+  --poster-accent-contrast: #003B73;
+  --poster-accent-soft: rgba(255, 233, 38, 0.20);
+  --poster-hairline: rgba(255, 255, 255, 0.36);
+  --poster-surface-elevated: rgba(0, 59, 115, 0.42);
+  --poster-shadow-ink: rgba(0, 38, 82, 0.48);
+  --pop-dot-color: rgba(255, 233, 38, 0.14);
+  --pop-hard-shadow: rgba(0, 38, 82, 0.48);
+  --kinetic-accent: #FFE926;
+}
+
+/* Slide 5 — Longest Journey & Time: Royal Cobalt, Acid Lime, Magenta (White Text) */
+body[data-map-poster-theme="pop_art"] #story-time,
+body[data-map-poster-theme="pop_art"] #story-records {
+  --poster-bg: #1B33E0;
+  --poster-ink: #FFFFFF;
+  --poster-ink-muted: rgba(255, 255, 255, 0.92);
+  --poster-accent: #E2FF2B;
+  --poster-accent-secondary: #FF5EB8;
+  --poster-accent-contrast: #0F1E8C;
+  --poster-accent-soft: rgba(226, 255, 43, 0.20);
+  --poster-hairline: rgba(255, 255, 255, 0.34);
+  --poster-surface-elevated: rgba(255, 255, 255, 0.16);
+  --poster-shadow-ink: rgba(12, 20, 108, 0.48);
+  --pop-dot-color: rgba(255, 255, 255, 0.14);
+  --pop-hard-shadow: rgba(15, 30, 140, 0.52);
+  --kinetic-accent: #E2FF2B;
+}
+
+/* Slide 6 — Walking & Eco: Deep Coral Red, Golden Yellow, Sky Blue (White Text) */
+body[data-map-poster-theme="pop_art"] #story-eco {
+  --poster-bg: #C82A18;
+  --poster-ink: #FFFFFF;
+  --poster-ink-muted: rgba(255, 255, 255, 0.92);
+  --poster-accent: #FFE600;
+  --poster-accent-secondary: #85DCFF;
+  --poster-accent-contrast: #131B36;
+  --poster-accent-soft: rgba(255, 230, 0, 0.22);
+  --poster-hairline: rgba(255, 255, 255, 0.38);
+  --poster-surface-elevated: rgba(19, 27, 54, 0.34);
+  --poster-shadow-ink: rgba(19, 27, 54, 0.42);
+  --pop-dot-color: rgba(255, 230, 0, 0.14);
+  --pop-hard-shadow: rgba(19, 27, 54, 0.42);
+  --kinetic-accent: #FFE600;
+}
+
+/* Slide 7 — Archetype & Summary: Deep Pop Teal, Acid Lime (White Text) */
+body[data-map-poster-theme="pop_art"] #travel-summary-card,
+body[data-map-poster-theme="pop_art"] #all-time-foreground-text {
+  --poster-bg: #00756B;
+  --poster-ink: #FFFFFF;
+  --poster-ink-muted: rgba(255, 255, 255, 0.92);
+  --poster-accent: #E8FC3A;
+  --poster-accent-secondary: #FF7AC3;
+  --poster-accent-contrast: #00423C;
+  --poster-accent-soft: rgba(232, 252, 58, 0.20);
+  --poster-hairline: rgba(255, 255, 255, 0.34);
+  --poster-surface-elevated: rgba(0, 66, 60, 0.42);
+  --poster-shadow-ink: rgba(0, 46, 42, 0.48);
+  --pop-dot-color: rgba(232, 252, 58, 0.14);
+  --pop-hard-shadow: rgba(0, 46, 42, 0.48);
+  --kinetic-accent: #E8FC3A;
+}
+
+/* Slide 8 — Poster, Passport, How-To: Vivid Pop Plum, Chartreuse Accent (White Text) */
+body[data-map-poster-theme="pop_art"] #how-to-timeline-card,
+body[data-map-poster-theme="pop_art"] #story-passport-card,
+body[data-map-poster-theme="pop_art"] #story-share-posters {
+  --poster-bg: #6B1D7A;
+  --poster-ink: #FFFFFF;
+  --poster-ink-muted: rgba(255, 255, 255, 0.92);
+  --poster-accent: #DCFE18;
+  --poster-accent-secondary: #FF7AC3;
+  --poster-accent-contrast: #2A0A33;
+  --poster-accent-soft: rgba(220, 254, 24, 0.20);
+  --poster-hairline: rgba(255, 255, 255, 0.34);
+  --poster-surface-elevated: rgba(255, 255, 255, 0.14);
+  --poster-shadow-ink: rgba(42, 10, 51, 0.50);
+  --pop-dot-color: rgba(220, 254, 24, 0.15);
+  --pop-hard-shadow: rgba(42, 10, 51, 0.50);
+  --kinetic-accent: #DCFE18;
+}
+
+body[data-map-poster-theme="pop_art"] #story-share-posters .leaderboard-score-shell {
+  background: rgba(26, 8, 36, 0.86);
+  border-color: rgba(220, 254, 24, 0.34);
+  color: #FFFFFF;
+}
+
+body[data-map-poster-theme="pop_art"] #story-share-posters .leaderboard-score-shell .poster-ink,
+body[data-map-poster-theme="pop_art"] #story-share-posters .leaderboard-score-shell .poster-ink-muted,
+body[data-map-poster-theme="pop_art"] #story-share-posters .leaderboard-score-shell .poster-accent {
+  text-shadow: none;
+}
+

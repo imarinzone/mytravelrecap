@@ -590,6 +590,12 @@ app.get('/leaderboard', (_req, res) => {
   res.sendFile(path.join(__dirname, 'leaderboard.html'));
 });
 
+// Dedicated animated Travel Wrapped story page
+app.get('/wrapped', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+  res.sendFile(path.join(__dirname, 'wrapped.html'));
+});
+
 // In-memory LRU cache for OpenStreetMap Overpass city geometry (used by MapToPoster city poster generator)
 const osmCache = new Map<string, unknown>();
 const OSM_CACHE_MAX = 24;
@@ -852,7 +858,13 @@ const server = app.listen(PORT, HOST, () => {
 });
 
 function shutdown() {
-  server.close(() => process.exit(0));
+  const forceExit = setTimeout(() => process.exit(0), 1500);
+  forceExit.unref?.();
+  server.close(() => {
+    clearTimeout(forceExit);
+    process.exit(0);
+  });
+  server.closeAllConnections?.();
 }
 
 process.on('SIGTERM', shutdown);

@@ -303,7 +303,7 @@ function ensureD3AndGlobeLoaded() {
                 loadScript('https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js')
             );
     d3GlobePromise = loadD3()
-        .then(() => (typeof window.Globe === 'function' ? Promise.resolve() : loadScript('components/globe.js?v=20261214d')))
+        .then(() => (typeof window.Globe === 'function' ? Promise.resolve() : loadScript('components/globe.js?v=20261219j')))
         .catch((err) => {
             d3GlobePromise = null;
             throw err;
@@ -549,11 +549,11 @@ function initializeYearFilter(availableYears) {
     knob.className = 'timeline-switch-knob';
     timelineContainer.appendChild(knob);
     
-    // Sort years ascending for timeline display (oldest to newest left to right)
-    availableYears.sort((a, b) => a - b);
+    // Sort years descending so the bar starts with "All" followed by the newest year first
+    const displayYears = [...availableYears].sort((a, b) => b - a);
     
     // Show the timeline selector and bar only if we have years (i.e., data processed)
-    if (availableYears.length > 0 && timelineSelectorContainer) {
+    if (displayYears.length > 0 && timelineSelectorContainer) {
         timelineSelectorContainer.classList.remove('hidden');
         timelineSelectorContainer.classList.add('flex');
         if (yearTimelineBar) {
@@ -572,8 +572,8 @@ function initializeYearFilter(availableYears) {
     allYearsBtn.addEventListener('click', () => selectTimelineYear(''));
     timelineContainer.appendChild(allYearsBtn);
 
-    // Create year buttons
-    availableYears.forEach((year) => {
+    // Create year buttons (newest to oldest)
+    displayYears.forEach((year) => {
         const yearBtn = document.createElement('button');
         yearBtn.className = 'timeline-year-btn';
         if (selectedYear && parseInt(selectedYear) === year) {
@@ -587,8 +587,8 @@ function initializeYearFilter(availableYears) {
     });
 
     // If we have years and no selected year (or invalid one), select the most recent one
-    if (availableYears.length > 0 && (!selectedYear || !availableYears.includes(parseInt(selectedYear)))) {
-        selectedYear = availableYears[availableYears.length - 1]; // Most recent (last in ascending order)
+    if (displayYears.length > 0 && (!selectedYear || !displayYears.includes(parseInt(selectedYear)))) {
+        selectedYear = displayYears[0].toString(); // Most recent (first in descending order)
         localStorage.setItem('mapYear', selectedYear);
         // Update title to reflect year
         setRecapHeaderTitle(`Your ${selectedYear} Recap`);
@@ -596,7 +596,7 @@ function initializeYearFilter(availableYears) {
 
     // Always sync timeline selection (active class + knob position) after building the DOM,
     // so the correct year is shown with the right colour when the map opens for the first time.
-    if (availableYears.length > 0) {
+    if (displayYears.length > 0) {
         requestAnimationFrame(() => {
             updateTimelineSelection();
         });
@@ -6348,6 +6348,8 @@ function updateScrollDrivenPosterTransforms() {
         globe.setOverlayMode(closestMode);
     }
 
+    syncPopArtActiveScheme();
+
     if (window.RecapCollections && typeof window.RecapCollections.setActiveGlobeSection === 'function') {
         const withinShowcaseRange = closestDist < (vh * 0.65);
         if (withinShowcaseRange && closestSectionId === 'story-countries-card') {
@@ -6357,6 +6359,67 @@ function updateScrollDrivenPosterTransforms() {
         } else {
             window.RecapCollections.setActiveGlobeSection(null);
         }
+    }
+}
+
+const POP_ART_SECTION_SCHEMES = {
+    'landing-hero-card':        { scheme: 'cover',     bg: '#D9267B', dot: 'rgba(255,255,255,0.16)' },
+    'how-to-timeline-card':     { scheme: 'summary',   bg: '#6B1D7A', dot: 'rgba(220,254,24,0.15)' },
+    'story-distance':           { scheme: 'distance',  bg: '#C93A08', dot: 'rgba(255,230,0,0.16)' },
+    'story-places':             { scheme: 'regions',   bg: '#0A7A58', dot: 'rgba(232,252,58,0.14)' },
+    'story-visits':             { scheme: 'anchor',    bg: '#0066B8', dot: 'rgba(255,233,38,0.14)' },
+    'story-time':               { scheme: 'journey',   bg: '#1B33E0', dot: 'rgba(255,255,255,0.14)' },
+    'story-transport':          { scheme: 'distance',  bg: '#C93A08', dot: 'rgba(255,230,0,0.16)' },
+    'story-top-places':         { scheme: 'anchor',    bg: '#0066B8', dot: 'rgba(255,233,38,0.14)' },
+    'story-records':            { scheme: 'journey',   bg: '#1B33E0', dot: 'rgba(255,255,255,0.14)' },
+    'story-eco':                { scheme: 'eco',       bg: '#C82A18', dot: 'rgba(255,230,0,0.14)' },
+    'travel-summary-card':      { scheme: 'archetype', bg: '#00756B', dot: 'rgba(232,252,58,0.14)' },
+    'story-trips':              { scheme: 'world',     bg: '#28116D', dot: 'rgba(232,252,58,0.16)' },
+    'all-time-foreground-text': { scheme: 'archetype', bg: '#00756B', dot: 'rgba(232,252,58,0.14)' },
+    'story-countries-card':     { scheme: 'world',     bg: '#28116D', dot: 'rgba(232,252,58,0.16)' },
+    'story-states-card':        { scheme: 'regions',   bg: '#0A7A58', dot: 'rgba(232,252,58,0.14)' },
+    'story-passport-card':      { scheme: 'summary',   bg: '#6B1D7A', dot: 'rgba(220,254,24,0.15)' },
+    'globe-map-reveal':         { scheme: 'world',     bg: '#28116D', dot: 'rgba(232,252,58,0.16)' },
+    'story-share-posters':      { scheme: 'summary',   bg: '#6B1D7A', dot: 'rgba(220,254,24,0.15)' }
+};
+
+function syncPopArtActiveScheme() {
+    if (typeof document === 'undefined' || !document.body) return;
+    if (document.body.getAttribute('data-map-poster-theme') !== 'pop_art') {
+        if (document.body.hasAttribute('data-pop-card-scheme')) {
+            document.body.removeAttribute('data-pop-card-scheme');
+            document.documentElement.style.removeProperty('--pop-active-bg');
+            document.documentElement.style.removeProperty('--pop-active-dot');
+        }
+        return;
+    }
+
+    const vh = Math.max(1, window.innerHeight || 800);
+    const viewportCenter = vh * 0.5;
+    let bestId = 'landing-hero-card';
+    let bestDist = Infinity;
+
+    Object.keys(POP_ART_SECTION_SCHEMES).forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el || el.classList.contains('hidden')) return;
+        const rect = el.getBoundingClientRect();
+        if (rect.width < 10 || rect.height < 10) return;
+        const center = rect.top + rect.height * 0.5;
+        const dist = Math.abs(center - viewportCenter);
+        if (dist < bestDist) {
+            bestDist = dist;
+            bestId = id;
+        }
+    });
+
+    const spec = POP_ART_SECTION_SCHEMES[bestId] || POP_ART_SECTION_SCHEMES['landing-hero-card'];
+    if (document.body.getAttribute('data-pop-card-scheme') !== spec.scheme) {
+        document.body.setAttribute('data-pop-card-scheme', spec.scheme);
+    }
+    const rootStyle = document.documentElement.style;
+    if (rootStyle.getPropertyValue('--pop-active-bg') !== spec.bg) {
+        rootStyle.setProperty('--pop-active-bg', spec.bg);
+        rootStyle.setProperty('--pop-active-dot', spec.dot);
     }
 }
 
@@ -7223,6 +7286,9 @@ function setActiveMapPosterTheme(themeId, options = {}) {
     // Sync 3D Globe immediately via body attribute watched by components/globe.js
     if (document.body) {
         document.body.setAttribute('data-map-poster-theme', theme.id);
+    }
+    if (typeof syncPopArtActiveScheme === 'function') {
+        syncPopArtActiveScheme();
     }
 
     // Sync full-screen Google Map styles if initialized

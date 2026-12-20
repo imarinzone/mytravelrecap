@@ -40,6 +40,23 @@
             road_residential: '#6B5B4F',
             road_default: '#8B7355'
         },
+        pop_art: {
+            id: 'pop_art',
+            name: 'Pop-Art',
+            description: 'Electric violet, hot pink, and acid lime screenprint energy',
+            isDark: true,
+            bg: '#28116D',
+            text: '#E8FC3A',
+            gradient_color: '#28116D',
+            water: '#1630FF',
+            parks: '#09C8A6',
+            road_motorway: '#FF4FA3',
+            road_primary: '#E8FC3A',
+            road_secondary: '#6DC4FF',
+            road_tertiary: '#FF5A22',
+            road_residential: '#75F0C5',
+            road_default: '#FF5EB8'
+        },
         blueprint: {
             id: 'blueprint',
             name: 'Blueprint',

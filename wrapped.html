@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Your Travel Wrapped — My Travel Recap</title>
+    <meta name="description" content="Watch and share your animated 9:16 travel story powered by your My Travel Recap stats.">
+    <link rel="canonical" href="https://mytravelrecap.com/wrapped" />
+    <meta property="og:title" content="Your Travel Wrapped — My Travel Recap" />
+    <meta property="og:description" content="Watch and share your animated 9:16 travel story powered by your My Travel Recap stats." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://mytravelrecap.com/wrapped" />
+    <meta property="og:site_name" content="My Travel Recap" />
+    <meta property="og:image" content="https://mytravelrecap.com/assets/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="tailwind.css?v=20261219j">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+        rel="stylesheet" crossorigin="anonymous">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" crossorigin="anonymous">
+
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--poster-bg, #0A1628);
+            color: var(--poster-ink, #f8fafc);
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+            transition: background-color 0.45s ease, color 0.35s ease;
+        }
+
+        .wrapped-font-display {
+            font-family: 'Bricolage Grotesque', 'DM Sans', sans-serif;
+        }
+
+        .wrapped-font-mono {
+            font-family: 'JetBrains Mono', monospace;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Exact floating top & bottom nav bars matching index.html and leaderboard.html */
+        .timeline-modern-wrapper {
+            display: flex;
+            justify-content: center;
+            width: 100%;
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        .timeline-modern-container {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 4px;
+            background: transparent;
+            border-radius: 9999px;
+            overflow-x: auto;
+            overflow-y: hidden;
+            max-width: 100%;
+            -webkit-overflow-scrolling: touch;
+            touch-action: pan-x;
+            scroll-snap-type: x proximity;
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+            position: relative;
+        }
+
+        .timeline-modern-container::-webkit-scrollbar {
+            display: none;
+        }
+
+        #top-control-bar {
+            background: transparent;
+            border: none;
+            box-shadow: none;
+        }
+
+        .taskbar-shell {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            padding: 10px 12px;
+        }
+
+        .taskbar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 8px 14px;
+            border-radius: 999px;
+            background: var(--poster-surface-glass, rgba(9, 17, 27, 0.74));
+            border: 1px solid var(--poster-hairline, rgba(248, 250, 252, 0.15));
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            max-width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .taskbar::-webkit-scrollbar {
+            display: none;
+        }
+
+        #year-timeline-bar .taskbar-shell {
+            pointer-events: auto;
+            justify-content: center;
+            padding: 0 10px;
+            width: 100%;
+            max-width: 100%;
+            overflow: visible;
+        }
+
+        #year-timeline-bar .taskbar {
+            display: inline-flex;
+            align-items: center;
+            width: auto;
+            max-width: min(94vw, 600px);
+            min-height: 0;
+            overflow: hidden;
+            padding: 5px 8px;
+            background: var(--poster-surface-glass, rgba(9, 17, 27, 0.74));
+            border: 1px solid var(--poster-hairline, rgba(248, 250, 252, 0.15));
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+        }
+
+        #year-timeline-bar .taskbar-section {
+            min-width: 0;
+            max-width: 100%;
+            flex: 1 1 auto;
+            gap: 0;
+        }
+
+        .taskbar-section {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .taskbar-divider {
+            width: 1px;
+            height: 24px;
+            background: var(--poster-hairline, rgba(248, 250, 252, 0.16));
+        }
+
+        .timeline-year-btn {
+            flex: 0 0 auto;
+            scroll-snap-align: center;
+            padding: 6px 12px;
+            border-radius: 9999px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--poster-ink-muted, rgba(248, 250, 252, 0.74));
+            background: transparent;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: background-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+        }
+
+        .timeline-year-btn:hover {
+            color: var(--poster-ink, #f8fafc);
+            background: var(--poster-surface-elevated, rgba(248, 250, 252, 0.08));
+        }
+
+        #year-timeline-bar .timeline-year-btn.active {
+            background: var(--poster-accent, #38bdf8);
+            color: var(--poster-accent-contrast, #0a121e);
+        }
+
+        @media (max-width: 767px) {
+            #year-timeline-bar .taskbar {
+                max-width: calc(100vw - 20px);
+                padding: 4px 6px;
+            }
+
+            #year-timeline-bar .timeline-year-btn {
+                padding: 6px 10px;
+                font-size: 12px;
+            }
+        }
+
+        .wrapped-shell {
+            min-height: 100dvh;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            padding: 74px 12px 96px;
+            box-sizing: border-box;
+            background: var(--poster-bg, #0A1628);
+            color: var(--poster-ink, #f8fafc);
+            transition: background-color 0.45s ease, color 0.35s ease;
+        }
+
+        .wrapped-shell[data-theme="pop_art"] {
+            background: radial-gradient(circle at 22% 18%, rgba(255, 79, 163, 0.24), transparent 46%),
+                        radial-gradient(circle at 80% 82%, rgba(232, 252, 58, 0.14), transparent 48%),
+                        #28116D;
+            color: #f8fafc;
+        }
+
+        /* 9:16 Story Stage cleanly framed between the main page's top & bottom nav bars */
+        .wrapped-stage {
+            position: relative;
+            height: min(calc(100dvh - 178px), 840px);
+            max-width: calc(100vw - 24px);
+            aspect-ratio: 9 / 16;
+            border-radius: 24px;
+            overflow: hidden;
+            background: var(--poster-bg, #0a1628);
+            box-shadow: 0 28px 72px rgba(0, 0, 0, 0.48), 0 0 0 1px var(--poster-hairline, rgba(255, 255, 255, 0.16));
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: pan-y;
+        }
+
+        @media (max-width: 440px) {
+            .wrapped-stage {
+                width: min(calc(100vw - 24px), calc((100dvh - 178px) * 9 / 16));
+                height: auto;
+            }
+        }
+
+        #wrapped-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        /* Minimal story-only chrome inside the card (progress bar + subtle play/pause) */
+        .wrapped-card-top {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 30;
+            padding: 12px 12px 8px;
+            background: linear-gradient(180deg, rgba(4, 9, 18, 0.42) 0%, rgba(4, 9, 18, 0) 100%);
+            pointer-events: none;
+        }
+
+        .wrapped-progress-row {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            width: 100%;
+            pointer-events: auto;
+        }
+
+        .wrapped-seg-btn {
+            flex: 1 1 0;
+            height: 16px;
+            padding: 6px 0;
+            background: transparent;
+            border: 0;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+        }
+
+        .wrapped-seg-track {
+            width: 100%;
+            height: 3px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.34);
+            overflow: hidden;
+        }
+
+        .wrapped-seg-fill {
+            width: 100%;
+            height: 100%;
+            background: #ffffff;
+            transform-origin: left center;
+            transform: scaleX(0);
+            will-change: transform;
+        }
+
+        .wrapped-glass-btn {
+            background: rgba(10, 16, 28, 0.56);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            transition: transform 0.16s ease, background-color 0.16s ease, opacity 0.16s ease;
+            cursor: pointer;
+        }
+
+        .wrapped-glass-btn:hover:not(:disabled) {
+            background: rgba(10, 16, 28, 0.78);
+        }
+
+        .wrapped-glass-btn:active:not(:disabled) {
+            transform: scale(0.95);
+        }
+
+        .wrapped-glass-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .wrapped-tap-zone {
+            position: absolute;
+            top: 64px;
+            bottom: 24px;
+            z-index: 10;
+            background: transparent;
+            border: 0;
+            padding: 0;
+            cursor: pointer;
+        }
+
+        .wrapped-tap-prev { left: 0; width: 30%; }
+        .wrapped-tap-center { left: 30%; width: 40%; }
+        .wrapped-tap-next { right: 0; width: 30%; }
+
+        .wrapped-card-panel {
+            background: var(--poster-surface-glass, rgba(9, 17, 27, 0.74));
+            border: 1px solid var(--poster-hairline, rgba(248, 250, 252, 0.16));
+            border-radius: 20px;
+            padding: 24px;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+        }
+
+        .wrapped-toast {
+            position: fixed;
+            left: 50%;
+            bottom: 92px;
+            transform: translateX(-50%) translateY(10px);
+            z-index: 500;
+            padding: 10px 16px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 600;
+            background: rgba(11, 19, 34, 0.92);
+            color: #f8fafc;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            white-space: nowrap;
+            max-width: calc(100vw - 32px);
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .wrapped-toast.is-visible {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .wrapped-spinner {
+            width: 36px;
+            height: 36px;
+            border-radius: 999px;
+            border: 3px solid rgba(255, 255, 255, 0.2);
+            border-top-color: var(--poster-accent, #ffffff);
+            animation: wrappedSpin 0.8s linear infinite;
+        }
+
+        @keyframes wrappedSpin {
+            to { transform: rotate(360deg); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .wrapped-spinner { animation-duration: 2.2s; }
+        }
+    </style>
+</head>
+
+<body id="wrapped-body" class="dark antialiased transition-colors duration-300">
+    <!-- Top Floating Year Nav Bar (exact same floating glass dock as the main page & leaderboard) -->
+    <div id="year-timeline-bar" class="fixed top-4 left-0 right-0 z-[450] pointer-events-none">
+        <div class="taskbar-shell pointer-events-auto" id="year-timeline-shell">
+            <div class="taskbar pointer-events-auto">
+                <div class="taskbar-section">
+                    <div class="timeline-modern-wrapper">
+                        <div id="wrapped-year-tabs" class="timeline-modern-container" role="tablist" aria-label="Choose Wrapped time period">
+                            <button type="button" role="tab" data-year="all" aria-selected="true" class="timeline-year-btn active">All-Time</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Floating Control Bar (exact same unified MapToPoster theme + Download/Share video dock as main page) -->
+    <div id="top-control-bar" class="fixed bottom-6 left-0 right-0 z-[450] transition-colors duration-300 pointer-events-none">
+        <div class="taskbar-shell pointer-events-auto">
+            <div class="taskbar taskbar-unified">
+                <!-- Back to Recap / Upload -->
+                <div class="taskbar-section shrink-0">
+                    <a href="/" id="taskbar-home"
+                        class="earth-action-btn inline-flex items-center justify-center w-9 h-9 rounded-full border transition-colors"
+                        aria-label="Back to My Travel Recap" title="Back to My Travel Recap">
+                        <span class="material-icons-round text-sm">public</span>
+                    </a>
+                </div>
+
+                <!-- Back to Leaderboard -->
+                <div class="taskbar-section shrink-0">
+                    <a href="/leaderboard" id="taskbar-leaderboard"
+                        class="earth-action-btn inline-flex items-center justify-center w-9 h-9 rounded-full border transition-colors"
+                        aria-label="Global Leaderboard" title="Global Leaderboard">
+                        <span class="material-icons-round text-sm">emoji_events</span>
+                    </a>
+                </div>
+
+                <span class="taskbar-divider shrink-0"></span>
+
+                <!-- Integrated Horizontal MapToPoster Theme Swatches (includes Pop-Art) -->
+                <div class="taskbar-section taskbar-themes-wrap">
+                    <div id="bottom-theme-strip" class="bottom-theme-strip" role="radiogroup" aria-label="Map theme">
+                        <!-- Theme swatches populated by JS -->
+                    </div>
+                </div>
+
+                <span class="taskbar-divider shrink-0"></span>
+
+                <!-- Render & Download Full Animated Wrapped Video -->
+                <div class="taskbar-section shrink-0">
+                    <button id="taskbar-download" type="button"
+                        class="earth-action-btn inline-flex items-center justify-center w-9 h-9 rounded-full border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                        aria-label="Download Wrapped video" title="Download Wrapped video">
+                        <span class="material-icons-round text-sm">download</span>
+                    </button>
+                </div>
+
+                <!-- Render & Share Full Animated Wrapped Video -->
+                <div class="taskbar-section shrink-0">
+                    <button id="taskbar-share" type="button"
+                        class="earth-action-btn inline-flex items-center justify-center w-9 h-9 rounded-full border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                        aria-label="Share Wrapped video" title="Share Wrapped video">
+                        <span class="material-icons-round text-sm">ios_share</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quiet Persistent Footer (identical to main page & leaderboard) -->
+    <div class="fixed bottom-0 left-0 right-0 z-[290] pointer-events-none">
+        <p class="text-center poster-ink-muted text-xs pb-1 flex items-center justify-center gap-1.5 flex-wrap transition-colors duration-300">
+            <span class="pointer-events-auto">Built with ❤️ by
+                <a href="https://github.com/imarinzone"
+                    class="underline landing-footer-link transition-colors">@imarinzone</a>
+            </span>
+            <span class="pointer-events-auto opacity-60" aria-hidden="true">·</span>
+            <span class="pointer-events-auto">
+                <a href="https://buymeacoffee.com/imarinzone" target="_blank" rel="noopener noreferrer"
+                    class="inline-flex items-center poster-ink-muted landing-footer-accent transition-colors"
+                    title="Buy me a coffee" aria-label="Buy me a coffee">
+                    <span class="material-icons-round text-base" aria-hidden="true">local_cafe</span>
+                </a>
+            </span>
+        </p>
+    </div>
+
+    <div id="wrapped-shell" class="wrapped-shell" data-theme="midnight_blue">
+
+        <!-- Loading State -->
+        <section id="wrapped-state-loading" class="flex flex-col items-center justify-center gap-4 px-6 text-center" aria-live="polite">
+            <div class="wrapped-spinner" aria-hidden="true"></div>
+            <p class="text-sm font-medium poster-ink-muted">Preparing your Travel Wrapped…</p>
+        </section>
+
+        <!-- Signed-Out Gate -->
+        <section id="wrapped-state-signed-out" class="hidden w-full max-w-md px-4">
+            <div class="wrapped-card-panel text-center space-y-5">
+                <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-white/10 mx-auto">
+                    <span class="material-icons-round text-3xl poster-accent" aria-hidden="true">auto_awesome</span>
+                </div>
+                <div class="space-y-2">
+                    <p class="wrapped-font-mono text-xs tracking-wider uppercase poster-ink-muted">My Travel Recap</p>
+                    <h1 class="wrapped-font-display text-3xl font-extrabold tracking-tight poster-ink" style="text-wrap: balance;">
+                        Your Travel Wrapped
+                    </h1>
+                    <p class="text-sm poster-ink-muted leading-relaxed">
+                        Sign in with Google to turn your saved leaderboard travel stats into an animated 9:16 story you can share or download.
+                    </p>
+                </div>
+                <div class="flex flex-col gap-2.5 pt-1">
+                    <button type="button" id="wrapped-signin-btn"
+                        class="landing-primary-btn min-h-[48px] w-full rounded-xl font-semibold text-sm inline-flex items-center justify-center gap-2 transition-all cursor-pointer">
+                        <span class="material-icons-round text-lg" aria-hidden="true">login</span>
+                        <span>Sign in with Google</span>
+                    </button>
+                    <a href="/leaderboard"
+                        class="earth-action-btn min-h-[44px] w-full rounded-xl border font-medium text-sm inline-flex items-center justify-center gap-2 transition-colors">
+                        <span class="material-icons-round text-base" aria-hidden="true">arrow_back</span>
+                        <span>Back to Leaderboard</span>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <!-- No Saved Score Gate -->
+        <section id="wrapped-state-no-entry" class="hidden w-full max-w-md px-4">
+            <div class="wrapped-card-panel text-center space-y-5">
+                <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-white/10 mx-auto">
+                    <span class="material-icons-round text-3xl poster-accent" aria-hidden="true">public</span>
+                </div>
+                <div class="space-y-2">
+                    <p id="wrapped-no-entry-kicker" class="wrapped-font-mono text-xs tracking-wider uppercase poster-ink-muted">No stats saved yet</p>
+                    <h1 id="wrapped-no-entry-title" class="wrapped-font-display text-3xl font-extrabold tracking-tight poster-ink" style="text-wrap: balance;">
+                        Upload your Timeline first
+                    </h1>
+                    <p id="wrapped-no-entry-copy" class="text-sm poster-ink-muted leading-relaxed">
+                        Upload your Google Timeline file and save your stats to the Leaderboard to unlock your animated Wrapped story.
+                    </p>
+                </div>
+                <div class="flex flex-col gap-2.5 pt-1">
+                    <button type="button" id="wrapped-no-entry-alltime-btn"
+                        class="hidden landing-primary-btn min-h-[48px] w-full rounded-xl font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer">
+                        <span>View All-Time Wrapped</span>
+                    </button>
+                    <a href="/"
+                        class="landing-primary-btn min-h-[48px] w-full rounded-xl font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors">
+                        <span class="material-icons-round text-lg" aria-hidden="true">upload_file</span>
+                        <span>Upload Your Timeline</span>
+                    </a>
+                    <a href="/leaderboard"
+                        class="earth-action-btn min-h-[44px] w-full rounded-xl border font-medium text-sm inline-flex items-center justify-center gap-2 transition-colors">
+                        <span>Back to Leaderboard</span>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <!-- Error State -->
+        <section id="wrapped-state-error" class="hidden w-full max-w-md px-4">
+            <div class="wrapped-card-panel text-center space-y-4">
+                <span class="material-icons-round text-4xl text-rose-400" aria-hidden="true">error_outline</span>
+                <h1 class="wrapped-font-display text-2xl font-bold poster-ink">Could not load Wrapped</h1>
+                <p id="wrapped-error-text" class="text-sm poster-ink-muted">Something went wrong loading your travel stats.</p>
+                <div class="flex flex-col gap-2 pt-1">
+                    <button type="button" id="wrapped-retry-btn"
+                        class="landing-primary-btn min-h-[46px] w-full rounded-xl font-semibold text-sm cursor-pointer transition-colors">
+                        Retry
+                    </button>
+                    <a href="/leaderboard" class="earth-action-btn min-h-[44px] w-full rounded-xl border text-sm font-medium inline-flex items-center justify-center">
+                        Back to Leaderboard
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <!-- Ready: Centered 9:16 Story Stage Between the Website's Top & Bottom Bars -->
+        <main id="wrapped-state-ready" class="hidden flex items-center justify-center gap-5 lg:gap-8">
+            <!-- Desktop Prev Arrow -->
+            <button type="button" id="wrapped-desktop-prev"
+                class="hidden sm:inline-flex earth-action-btn items-center justify-center w-11 h-11 rounded-full border shrink-0 cursor-pointer transition-colors"
+                aria-label="Previous slide" title="Previous slide">
+                <span class="material-icons-round text-xl" aria-hidden="true">chevron_left</span>
+            </button>
+
+            <!-- 9:16 Interactive Canvas Story Stage -->
+            <div id="wrapped-stage" class="wrapped-stage" role="region" aria-label="Animated Travel Wrapped story">
+                <canvas id="wrapped-canvas" width="1080" height="1920"></canvas>
+
+                <!-- Invisible Tap Navigation Zones -->
+                <button type="button" id="wrapped-tap-prev" class="wrapped-tap-zone wrapped-tap-prev" aria-label="Previous slide"></button>
+                <button type="button" id="wrapped-tap-center" class="wrapped-tap-zone wrapped-tap-center" aria-label="Pause or resume story"></button>
+                <button type="button" id="wrapped-tap-next" class="wrapped-tap-zone wrapped-tap-next" aria-label="Next slide"></button>
+
+                <!-- Minimal Top Story Progress Bar + Subtle Play/Pause -->
+                <div class="wrapped-card-top">
+                    <div id="wrapped-progress-row" class="wrapped-progress-row" role="tablist" aria-label="Story slides"></div>
+                    <div class="flex items-center justify-end mt-2 pointer-events-auto">
+                        <button type="button" id="wrapped-play-toggle"
+                            class="wrapped-glass-btn inline-flex items-center justify-center w-9 h-9 rounded-full"
+                            aria-label="Pause story" title="Pause story">
+                            <span class="material-icons-round text-base" id="wrapped-play-icon" aria-hidden="true">pause</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Desktop Next Arrow -->
+            <button type="button" id="wrapped-desktop-next"
+                class="hidden sm:inline-flex earth-action-btn items-center justify-center w-11 h-11 rounded-full border shrink-0 cursor-pointer transition-colors"
+                aria-label="Next slide" title="Next slide">
+                <span class="material-icons-round text-xl" aria-hidden="true">chevron_right</span>
+            </button>
+        </main>
+
+        <!-- Full-Video Recording Progress Sheet -->
+        <div id="wrapped-recording-overlay"
+            class="hidden fixed inset-0 z-[520] flex items-center justify-center p-6"
+            style="background: rgba(5, 10, 20, 0.82); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);"
+            role="dialog" aria-modal="true" aria-label="Exporting full Wrapped video">
+            <div class="w-full max-w-sm rounded-3xl bg-slate-900 border border-white/15 p-6 text-center space-y-4 shadow-2xl">
+                <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-white/10 mx-auto">
+                    <span class="material-icons-round text-2xl text-amber-300" aria-hidden="true">videocam</span>
+                </div>
+                <div class="space-y-1">
+                    <h2 class="wrapped-font-display text-xl font-bold text-white">Creating your video</h2>
+                    <p id="wrapped-recording-status" class="wrapped-font-mono text-xs text-white/65">Recording slide 1 of 9 · 0%</p>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-white/15 overflow-hidden">
+                    <div id="wrapped-recording-bar" class="h-full bg-white rounded-full transition-[width] duration-150" style="width: 0%;"></div>
+                </div>
+                <p class="text-[11px] text-white/55">Keep this tab open until capture finishes (~27 seconds).</p>
+                <button type="button" id="wrapped-recording-cancel"
+                    class="min-h-[44px] w-full rounded-xl border border-white/20 text-white/90 text-sm font-semibold hover:bg-white/10 transition-colors cursor-pointer">
+                    Cancel
+                </button>
+            </div>
+        </div>
+
+        <!-- Inline Toast Notification -->
+        <div id="wrapped-toast" class="wrapped-toast" role="status" aria-live="polite"></div>
+    </div>
+
+    <script src="geodata-cache.js?v=20261213g"></script>
+    <script src="components/country-flags.js?v=20261213g"></script>
+    <script src="components/map-poster-themes.js?v=20261219d"></script>
+    <script src="components/qr-canvas.js?v=20261213g"></script>
+    <script type="module" src="components/firebase-auth-client.js?v=20261214j"></script>
+    <script src="components/wrapped-renderer.js?v=20261220a"></script>
+    <script src="components/wrapped-page.js?v=20261219e"></script>
+</body>
+
+</html>

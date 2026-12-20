@@ -14,6 +14,7 @@ const out = path.join(root, '_site');
 const files = [
     'index.html',
     'leaderboard.html',
+    'wrapped.html',
     'config.js',
     'firebase-applet-config.json',
     'script.js',
